@@ -48,7 +48,7 @@ export default function Course() {
       <section className="pb-10 md:w-full mx-auto px-4 md:px-6">
 
         {/* Subject Filter Tabs - Sticky */}
-        <div className="sticky top-[60px] md:top-[80px] z-40 bg-[#F3F8FE] pt-4 pb-6 -mx-4 px-4 md:-mx-6 md:px-6 shadow-sm mt-4">
+        <div className="sticky top-[80px] md:top-[80px] z-40 bg-[#F3F8FE] pt-4 pb-6 -mx-4 px-4 md:-mx-6 md:px-6 shadow-sm mt-4">
           {/* ✅ Swiper Slider - spaceBetween reduced */}
           <Swiper
             slidesPerView="auto"

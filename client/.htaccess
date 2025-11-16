@@ -1,0 +1,76 @@
+
+
+# Enable rewrite engine
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # Set base directory (uncomment if needed)
+  # RewriteBase /
+
+  # Redirect HTTP to HTTPS
+  RewriteCond %{HTTPS} off
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  # Redirect www to non-www
+  RewriteCond %{HTTP_HOST} ^www\.alokshikha\.com [NC]
+  RewriteRule ^ https://alokshikha.com%{REQUEST_URI} [L,R=301]
+
+  # Block direct access to images from external sites (hotlink protection)
+  RewriteCond %{HTTP_REFERER} !^$
+  RewriteCond %{HTTP_REFERER} !^https?://(www\.)?(alokshikha\.com|localhost|127\.0\.0\.1)(:[0-9]+)?(/.*)?$ [NC]
+  RewriteRule \.(jpg|jpeg|png|gif|webp)$ - [F,L]
+
+  # Custom redirects for navigation routes (optional)
+  # If you want, you can force lowercase or add trailing slashes
+  RewriteRule ^courses/?$ /courses [L,QSA]
+  RewriteRule ^all-pdfs/?$ /all-pdfs [L,QSA]
+  RewriteRule ^all-books/?$ /all-books [L,QSA]
+  RewriteRule ^about/?$ /about [L,QSA]
+
+  # Example: 404 for any unknown /ic path
+  RedirectMatch 404 ^/ic
+</IfModule>
+
+# Disable directory browsing
+Options -Indexes
+
+# Protect sensitive files
+<FilesMatch "(^\.htaccess|\.htpasswd|\.git|\.env|\.gitignore|\.json|\.config)">
+  Order Allow,Deny
+  Deny from all
+</FilesMatch>
+
+# Protect against XSS attacks and other headers
+<IfModule mod_headers.c>
+  Header set X-XSS-Protection "1; mode=block"
+  Header set X-Content-Type-Options "nosniff"
+  Header set X-Frame-Options "SAMEORIGIN"
+
+  # Cache control for images
+  <FilesMatch "\.(jpg|jpeg|png|gif|webp|ico)$">
+    Header set Cache-Control "max-age=2592000, public"
+  </FilesMatch>
+
+  # Cache control for CSS and JS
+  <FilesMatch "\.(css|js)$">
+    Header set Cache-Control "max-age=604800, public"
+  </FilesMatch>
+
+  # Disable caching for HTML/JSON/JS/CSS dynamically generated content
+  <FilesMatch "\.(html|js|css|json)$">
+    Header set Cache-Control "no-store, no-cache, must-revalidate"
+    Header set Pragma "no-cache"
+    Header set Expires 0
+  </FilesMatch>
+</IfModule>
+
+# Enable compression for performance
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css application/javascript application/json
+</IfModule>
+
+# Set default character set
+AddDefaultCharset UTF-8
+
+# Set server timezone
+SetEnv TZ Asia/Dhaka

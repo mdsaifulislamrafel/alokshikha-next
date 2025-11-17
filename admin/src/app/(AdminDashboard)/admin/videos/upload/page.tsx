@@ -26,7 +26,7 @@ const videoSchema = z.object({
   subcategory: z.string().min(1, "Please select a subcategory"),
   video: z.any()
     .refine((files) => files?.length == 1, "Please upload a video file")
-    .refine((files) => files?.[0]?.size <= 500 * 1024 * 1024, "File size cannot exceed 500MB")
+    .refine((files) => files?.[0]?.size <= 1024 * 1024 * 1024, "File size cannot exceed 500MB")
     .refine((files) => files?.[0]?.type.startsWith("video/"), "Only video files are allowed"),
 });
 

@@ -65,7 +65,7 @@ const sidebarItems = [
   },
   {
     title: "Home",
-    href: "/",
+    href: "https://alokshikha.com",
     icon: Home,
   },
 ];

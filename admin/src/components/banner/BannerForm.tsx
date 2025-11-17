@@ -19,27 +19,45 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { useCreateBannerMutation } from "@/redux/features/banner/bannerApi";
-import { useGetCategoriesQuery } from "@/redux/features/category/categoryApi";
+import { useCreateBannerMutation, useUpdateBannerMutation } from "@/redux/features/banner/bannerApi";
 import toast from "react-hot-toast";
-import { CategoryApiResponse, ICategory } from "@/redux/features/category/category.types";
+import { ICategory } from "@/redux/features/category/category.types";
+import { IBanner } from "@/redux/features/banner/bannerTypes";
+import { useEffect, useState } from "react";
 
-// Zod schema and type
-const bannerSchema = z.object({
+// Create schema
+const bannerCreateSchema = z.object({
   category: z.string().min(1, "Category is required"),
   discount: z.string().optional(),
   image: z.any().refine((file) => file?.length > 0, "Image is required"),
 });
 
-interface CategoryResponse {
-    onCancel: () => void;
-    categories: ICategory[] | undefined;
+// Update schema (image optional)
+const bannerUpdateSchema = z.object({
+  category: z.string().min(1, "Category is required"),
+  discount: z.string().optional(),
+  image: z.any().optional(),
+});
+
+interface BannerFormProps {
+  onCancel: () => void;
+  categories: ICategory[] | undefined;
+  isUpdateMode?: boolean;
+  currentBanner?: IBanner | null;
 }
 
-export type BannerFormType = z.infer<typeof bannerSchema>;
+export type BannerFormType = z.infer<typeof bannerCreateSchema>;
+export type BannerUpdateFormType = z.infer<typeof bannerUpdateSchema>;
 
-export default function BannerForm({onCancel, categories}: CategoryResponse) {
-  const [createBanner, { isLoading }] = useCreateBannerMutation();
+export default function BannerForm({
+  onCancel, 
+  categories, 
+  isUpdateMode = false, 
+  currentBanner
+}: BannerFormProps) {
+  const [createBanner, { isLoading: creating }] = useCreateBannerMutation();
+  const [updateBanner, { isLoading: updating }] = useUpdateBannerMutation();
+  const [preview, setPreview] = useState<string | null>(null);
 
   const {
     register,
@@ -48,40 +66,93 @@ export default function BannerForm({onCancel, categories}: CategoryResponse) {
     setValue,
     watch,
     formState: { errors },
-  } = useForm<BannerFormType>({
-    resolver: zodResolver(bannerSchema),
+  } = useForm<BannerFormType | BannerUpdateFormType>({
+    resolver: zodResolver(isUpdateMode ? bannerUpdateSchema : bannerCreateSchema),
+    defaultValues: isUpdateMode && currentBanner ? {
+      category: currentBanner.bannerCategory,
+      discount: currentBanner.bannerOffer,
+    } : undefined,
   });
 
   const categoryId = watch("category");
+  const watchImage = watch("image");
 
-  const onSubmit = async (data: BannerFormType) => {
-    const newData = { ...data, bannerImage: data.image[0] };
-    console.log(newData);
+  // Set preview for existing banner
+  useEffect(() => {
+    if (isUpdateMode && currentBanner) {
+      setPreview(currentBanner.bannerImage);
+    }
+  }, [isUpdateMode, currentBanner]);
+
+  // Image preview handler
+  useEffect(() => {
+    if (watchImage && watchImage.length > 0 && watchImage[0]) {
+      const file = watchImage[0];
+      const reader = new FileReader();
+      reader.onloadend = () => setPreview(reader.result as string);
+      reader.readAsDataURL(file);
+    }
+  }, [watchImage]);
+
+  const onSubmit = async (data: BannerFormType | BannerUpdateFormType) => {
     try {
-      await createBanner(newData).unwrap();
-      toast.success("Banner created successfully");
+      const formData = new FormData();
+      formData.append("bannerCategory", data.category);
+      formData.append("bannerOffer", data.discount || "0");
+
+      if (isUpdateMode && currentBanner) {
+        // Update mode
+        if (data.image && data.image.length > 0) {
+          formData.append("bannerImage", data.image[0]);
+        }
+        
+        await updateBanner({ id: currentBanner._id, data: formData }).unwrap();
+        toast.success("Banner updated successfully");
+      } else {
+        // Create mode
+        if (!data.image || data.image.length === 0) {
+          toast.error("Image is required");
+          return;
+        }
+        formData.append("bannerImage", data.image[0]);
+        
+        await createBanner(formData).unwrap();
+        toast.success("Banner created successfully");
+      }
+
       reset();
+      setPreview(null);
+      onCancel();
     } catch (err: any) {
-      console.log(err.data);
-      toast.error("Create banner error", err?.data?.message || "Something went wrong");
+      console.log(err);
+      toast.error(err?.data?.message || "Something went wrong");
     }
   };
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Add Banner</CardTitle>
+        <CardTitle>{isUpdateMode ? "Update Banner" : "Add Banner"}</CardTitle>
       </CardHeader>
       <CardContent>
         <form className="space-y-6" onSubmit={handleSubmit(onSubmit)}>
           {/* Image Upload */}
           <div>
-            <Label>Add Image</Label>
+            <Label>Add Image {isUpdateMode && "(Optional)"}</Label>
             <Input type="file" accept="image/*" {...register("image")} />
             {errors.image && (
               <p className="text-red-500 text-sm">
                 {errors.image.message?.toString()}
               </p>
+            )}
+            {preview && (
+              <div className="mt-3">
+                <img
+                  src={preview}
+                  alt="Preview"
+                  className="w-full h-40 object-cover rounded border-2 border-gray-200"
+                />
+              </div>
             )}
           </div>
 
@@ -131,8 +202,10 @@ export default function BannerForm({onCancel, categories}: CategoryResponse) {
 
           {/* Submit */}
           <div className="flex gap-2">
-            <Button type="submit" disabled={isLoading}>
-              {isLoading ? "Creating..." : "Create Banner"}
+            <Button type="submit" disabled={creating || updating}>
+              {creating || updating 
+                ? isUpdateMode ? "Updating..." : "Creating..." 
+                : isUpdateMode ? "Update Banner" : "Create Banner"}
             </Button>
             <Button type="button" variant="outline" onClick={onCancel}>
               Cancel

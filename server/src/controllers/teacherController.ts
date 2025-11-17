@@ -53,19 +53,33 @@ export const updateTeacher = catchAsync(async (req: Request, res: Response) => {
   const { name, subject } = req.body;
   const image = req.file?.path;
 
+  // Find teacher
   const teacher = await TeacherModel.findById(id);
   if (!teacher) throw new AppError(404, "Teacher not found!");
 
-  if (name) teacher.name = name;
-  if (subject) teacher.subject = subject;
-  if (image) teacher.image = image;
+  // Create update object
+  const updateData: any = {};
+  
+  if (name) updateData.name = name;
+  if (subject) updateData.subject = subject;
+  if (image) updateData.image = image;
 
-  await teacher.save();
+  // Check if there's anything to update
+  if (Object.keys(updateData).length === 0) {
+    throw new AppError(400, "No fields to update!");
+  }
+
+  // Update teacher
+  const updatedTeacher = await TeacherModel.findByIdAndUpdate(
+    id,
+    updateData,
+    { new: true, runValidators: true }
+  );
 
   sendResponse(res, {
     statusCode: 200,
     message: "Teacher updated successfully",
-    data: teacher,
+    data: updatedTeacher,
   });
 });
 

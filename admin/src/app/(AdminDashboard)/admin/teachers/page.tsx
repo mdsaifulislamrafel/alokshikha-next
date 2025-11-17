@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Card,
   CardContent,
@@ -25,13 +25,14 @@ import { toast } from "react-hot-toast";
 import {
   useAddTeacherMutation,
   useDeleteTeacherMutation,
+  useUpdateTeacherMutation,
   useGetAllTeachersQuery,
 } from "@/redux/features/teacher/teacherApi";
 import ConfirmDeleteModal from "@/components/confirmDeleteModal/ConfirmDeleteModal";
 import LoadingState from "@/components/shared/LoadingState";
-import { Inbox, Trash2 } from "lucide-react";
+import { Inbox, Trash2, Edit } from "lucide-react";
 
-// -------------------- Validation Schema --------------------
+// -------------------- Validation Schema (Create) --------------------
 const createTeacherSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters"),
   subject: z.string().min(2, "Subject is required"),
@@ -48,18 +49,40 @@ const createTeacherSchema = z.object({
     ),
 });
 
+// -------------------- Validation Schema (Update) --------------------
+const updateTeacherSchema = z.object({
+  name: z.string().min(2, "Name must be at least 2 characters"),
+  subject: z.string().min(2, "Subject is required"),
+  image: z
+    .any()
+    .optional()
+    .refine(
+      (file) =>
+        !file ||
+        file?.length === 0 ||
+        ["image/jpg", "image/jpeg", "image/png", "image/webp"].includes(
+          file[0]?.type
+        ),
+      "Only JPG, JPEG, PNG, or WEBP images are allowed"
+    ),
+});
+
 type IFormValues = z.infer<typeof createTeacherSchema>;
+type IUpdateFormValues = z.infer<typeof updateTeacherSchema>;
 
 export default function Teachers() {
   const [teacherId, setTeacherId] = useState("");
   const [openDelete, setOpenDelete] = useState(false);
   const [isDialogOpen, setDialogOpen] = useState(false);
+  const [isUpdateMode, setIsUpdateMode] = useState(false);
+  const [currentTeacher, setCurrentTeacher] = useState<any>(null);
   const [preview, setPreview] = useState<string | null>(null);
 
   const { data: teachersRes, isLoading, isError } = useGetAllTeachersQuery();
   const teachers = teachersRes?.data || [];
 
   const [addTeacher, { isLoading: adding }] = useAddTeacherMutation();
+  const [updateTeacher, { isLoading: updating }] = useUpdateTeacherMutation();
   const [deleteTeacher, { isLoading: deleting }] = useDeleteTeacherMutation();
 
   const {
@@ -67,43 +90,80 @@ export default function Teachers() {
     handleSubmit,
     reset,
     watch,
+    setValue,
     formState: { errors },
-  } = useForm<IFormValues>({
-    resolver: zodResolver(createTeacherSchema),
+  } = useForm<IFormValues | IUpdateFormValues>({
+    resolver: zodResolver(isUpdateMode ? updateTeacherSchema : createTeacherSchema),
   });
 
   const watchImage = watch("image");
 
   // Image preview handler
-  if (watchImage && watchImage.length > 0 && watchImage[0]) {
-    const file = watchImage[0];
-    const reader = new FileReader();
-    reader.onloadend = () => setPreview(reader.result as string);
-    reader.readAsDataURL(file);
-  }
+  useEffect(() => {
+    if (watchImage && watchImage.length > 0 && watchImage[0]) {
+      const file = watchImage[0];
+      const reader = new FileReader();
+      reader.onloadend = () => setPreview(reader.result as string);
+      reader.readAsDataURL(file);
+    }
+  }, [watchImage]);
+
+  // Open dialog for adding new teacher
+  const openAddDialog = () => {
+    setIsUpdateMode(false);
+    setCurrentTeacher(null);
+    reset();
+    setPreview(null);
+    setDialogOpen(true);
+  };
+
+  // Open dialog for updating teacher
+  const openUpdateDialog = (teacher: any) => {
+    setIsUpdateMode(true);
+    setCurrentTeacher(teacher);
+    setValue("name", teacher.name);
+    setValue("subject", teacher.subject);
+    setPreview(teacher.image);
+    setDialogOpen(true);
+  };
 
   // Add Teacher
-  const onSubmit = async (data: IFormValues) => {
+  const onSubmit = async (data: IFormValues | IUpdateFormValues) => {
     try {
       const formData = new FormData();
       formData.append("name", data.name);
       formData.append("subject", data.subject);
 
       const imageFile = data.image?.[0];
-      if (imageFile instanceof File) {
-        formData.append("image", imageFile);
+      
+      if (isUpdateMode) {
+        // Update mode
+        if (imageFile instanceof File) {
+          formData.append("image", imageFile);
+        }
+        
+        await updateTeacher({ id: currentTeacher._id, data: formData }).unwrap();
+        toast.success("Teacher updated successfully");
       } else {
-        toast.error("Please select a valid image file");
-        return;
+        // Create mode
+        if (imageFile instanceof File) {
+          formData.append("image", imageFile);
+        } else {
+          toast.error("Please select a valid image file");
+          return;
+        }
+        
+        await addTeacher(formData).unwrap();
+        toast.success("Teacher added successfully");
       }
 
-      await addTeacher(formData).unwrap();
-      toast.success("Teacher added successfully");
       reset();
       setPreview(null);
       setDialogOpen(false);
+      setIsUpdateMode(false);
+      setCurrentTeacher(null);
     } catch {
-      toast.error("Failed to add teacher");
+      toast.error(isUpdateMode ? "Failed to update teacher" : "Failed to add teacher");
     }
   };
 
@@ -124,6 +184,15 @@ export default function Teachers() {
     }
   };
 
+  // Close dialog handler
+  const handleCloseDialog = () => {
+    reset();
+    setPreview(null);
+    setDialogOpen(false);
+    setIsUpdateMode(false);
+    setCurrentTeacher(null);
+  };
+
   if (isLoading) return <LoadingState />;
   if (isError)
     return (
@@ -137,7 +206,7 @@ export default function Teachers() {
       {/* Header */}
       <div className="flex justify-between items-center mb-6">
         <h2 className="text-3xl font-bold text-gray-800">Teachers</h2>
-        <Button onClick={() => setDialogOpen(true)} className="rounded-xl">
+        <Button onClick={openAddDialog} className="rounded-xl">
           + Add New
         </Button>
       </div>
@@ -163,7 +232,15 @@ export default function Teachers() {
               <CardContent className="text-center text-gray-600 text-sm">
                 <p className="mb-2">📘 {teacher.subject}</p>
               </CardContent>
-              <CardFooter className="flex justify-center pb-4">
+              <CardFooter className="flex justify-center gap-2 pb-4">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="rounded-full flex items-center gap-1 px-4"
+                  onClick={() => openUpdateDialog(teacher)}
+                >
+                  <Edit className="w-4 h-4" /> Edit
+                </Button>
                 <Button
                   variant="destructive"
                   size="sm"
@@ -185,16 +262,16 @@ export default function Teachers() {
           <p className="text-gray-500 mb-4">
             Add your first teacher to get started.
           </p>
-          <Button onClick={() => setDialogOpen(true)}>Add New Teacher</Button>
+          <Button onClick={openAddDialog}>Add New Teacher</Button>
         </div>
       )}
 
-      {/* -------------------- Add Teacher Dialog -------------------- */}
-      <Dialog open={isDialogOpen} onOpenChange={setDialogOpen}>
+      {/* -------------------- Add/Update Teacher Dialog -------------------- */}
+      <Dialog open={isDialogOpen} onOpenChange={handleCloseDialog}>
         <DialogContent className="sm:max-w-lg rounded-2xl">
           <DialogHeader>
             <DialogTitle className="text-xl font-semibold text-gray-800">
-              Add New Teacher
+              {isUpdateMode ? "Update Teacher" : "Add New Teacher"}
             </DialogTitle>
           </DialogHeader>
 
@@ -220,7 +297,7 @@ export default function Teachers() {
             </div>
 
             <div>
-              <Label>Image</Label>
+              <Label>Image {isUpdateMode && "(Optional)"}</Label>
               <Input type="file" {...register("image")} accept="image/*" />
               {errors.image && (
                 <p className="text-red-500 text-sm mt-1">
@@ -240,16 +317,18 @@ export default function Teachers() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => {
-                  reset();
-                  setPreview(null);
-                  setDialogOpen(false);
-                }}
+                onClick={handleCloseDialog}
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={adding}>
-                {adding ? "Adding..." : "Add Teacher"}
+              <Button type="submit" disabled={adding || updating}>
+                {adding || updating
+                  ? isUpdateMode
+                    ? "Updating..."
+                    : "Adding..."
+                  : isUpdateMode
+                  ? "Update Teacher"
+                  : "Add Teacher"}
               </Button>
             </DialogFooter>
           </form>

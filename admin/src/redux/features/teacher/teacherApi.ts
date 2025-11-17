@@ -8,12 +8,17 @@ export interface ITeacher {
   image: string;
 }
 
-export interface TeacherApiResponse{
-    statusCode: number;
-    message: string;
-    data: ITeacher[];
+export interface TeacherApiResponse {
+  statusCode: number;
+  message: string;
+  data: ITeacher[];
 }
 
+export interface SingleTeacherApiResponse {
+  statusCode: number;
+  message: string;
+  data: ITeacher;
+}
 
 export interface ICreateTeacher {
   name: string;
@@ -26,8 +31,6 @@ export interface IUpdateTeacher {
   subject?: string;
   image?: File | string;
 }
-
-
 
 // -------------------- API Slice --------------------
 export const teacherApi = baseApi.injectEndpoints({
@@ -49,13 +52,13 @@ export const teacherApi = baseApi.injectEndpoints({
     }),
 
     // Get single teacher
-    getSingleTeacher: builder.query<ITeacher, string>({
+    getSingleTeacher: builder.query<SingleTeacherApiResponse, string>({
       query: (id) => `/teacher/${id}`,
       providesTags: ["Teacher"],
     }),
 
-    // Update teacher
-    updateTeacher: builder.mutation<ITeacher, { id: string; data: IUpdateTeacher }>({
+    // Update teacher - Changed to accept FormData
+    updateTeacher: builder.mutation<SingleTeacherApiResponse, { id: string; data: FormData }>({
       query: ({ id, data }) => ({
         url: `/teacher/${id}`,
         method: "PUT",

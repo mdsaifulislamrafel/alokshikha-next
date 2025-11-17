@@ -1,15 +1,14 @@
 import { Router } from "express";
-import { createBanner, deleteBanner, getBanner } from "../controllers/bannerController";
+import { createBanner, deleteBanner, getBanner, updateBanner } from "../controllers/bannerController";
 import verifyToken from "../middleware/verifyToken";
 import { isNotUser } from "../middleware/verifyRole";
 import { uploadBannerImage } from "../middleware/imageUpload";
-import { createSchema } from "../models/banner";
-import validate from "../middleware/validator";
 
-const router = Router()
+const router = Router();
 
 router.get("/", getBanner);
 router.post("/", verifyToken, isNotUser, uploadBannerImage, createBanner);
+router.put("/:id", verifyToken, isNotUser, uploadBannerImage, updateBanner);
 router.delete("/:id", verifyToken, isNotUser, deleteBanner); 
 
-export default router
+export default router;

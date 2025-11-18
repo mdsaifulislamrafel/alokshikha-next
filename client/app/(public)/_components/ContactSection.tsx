@@ -75,7 +75,7 @@ export default function DashboardSection() {
           <Card className="bg-[#dff3f9] border-none md:w-2/5 w-full">
             <CardContent>
               <h2 className="text-xl font-semibold text-gray-900 mb-3">
-                Call us anytime
+                Call us
               </h2>
               <p className="text-gray-700 mb-6 leading-relaxed">
                 Call now for inquiries about courses, classes, study, promo codes, or any other information.
@@ -85,7 +85,7 @@ export default function DashboardSection() {
                 <div className="flex items-center gap-3 bg-white border border-gray-200 px-4 py-2 rounded-lg w-fit">
                   <Phone className="text-red-500 w-5 h-5" />
                   <span className="font-semibold text-red-500 text-lg">
-                    01601929244
+                    01733327171
                   </span>
                 </div>
                 <p className="text-gray-500 mt-3 text-sm">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,7 +24,8 @@ export default function Course() {
     if (filterId && filterRes?.data) {
       const filter = filterRes.data.find((f: any) => f._id === filterId);
       if (filter) {
-        setActiveSubject(filter.subject);
+        // subject ব্যবহার করছি, যেটা দিয়ে filtering হচ্ছে
+        setActiveSubject(filter.subject.trim());
       }
     }
   }, [filterId, filterRes]);
@@ -39,9 +40,25 @@ export default function Course() {
 
   const filters = filterRes?.data || [];
   
-  const courses = activeSubject === "all"
-    ? filters.flatMap(filter => filter.categories || [])
-    : filters.find(f => f.subject === activeSubject)?.categories || [];
+  // useMemo দিয়ে courses ক্যালকুলেশন optimize করছি
+  const courses = useMemo(() => {
+    
+    const filtered = activeSubject === "all"
+      ? filters.flatMap(filter => filter.categories || [])
+      : filters.find(f => f.subject.trim() === activeSubject.trim())?.categories || [];
+    
+    // Duplicate courses remove করছি - Set দিয়ে unique _id track করছি
+    const seenIds = new Set();
+    const uniqueCourses = filtered.filter(course => {
+      if (seenIds.has(course._id)) {
+        return false; // এই course আগে দেখা গেছে, skip করো
+      }
+      seenIds.add(course._id);
+      return true; // নতুন course, রাখো
+    });
+    
+    return uniqueCourses;
+  }, [activeSubject, filters]);
 
   return (
     <div className="bg-[#F3F8FE] min-h-screen">
@@ -49,7 +66,6 @@ export default function Course() {
 
         {/* Subject Filter Tabs - Sticky */}
         <div className="sticky top-[80px] md:top-[80px] z-40 bg-[#F3F8FE] pt-4 pb-6 -mx-4 px-4 md:-mx-6 md:px-6 shadow-sm mt-4">
-          {/* ✅ Swiper Slider - spaceBetween reduced */}
           <Swiper
             slidesPerView="auto"
             spaceBetween={8}
@@ -79,13 +95,16 @@ export default function Course() {
             {filters.map((filter) => (
               <SwiperSlide key={filter._id} style={{ width: 'auto' }}>
                 <Button
-                  variant={activeSubject === filter.subject ? "default" : "outline"}
+                  variant={activeSubject.trim() === filter.subject.trim() ? "default" : "outline"}
                   className={`rounded-full px-6 py-2 text-sm md:text-base font-semibold transition-all whitespace-nowrap ${
-                    activeSubject === filter.subject
+                    activeSubject.trim() === filter.subject.trim()
                       ? "bg-[#0E3166] text-white hover:bg-[#0E3166]/90 shadow-lg scale-105"
                       : "border-2 border-[#0E3166] text-[#0E3166] hover:bg-[#0E3166]/10"
                   }`}
-                  onClick={() => setActiveSubject(filter.subject)}
+                  onClick={() => {
+                    console.log("Clicked subject:", filter.subject);
+                    setActiveSubject(filter.subject.trim());
+                  }}
                 >
                   {filter.className}
                 </Button>
@@ -95,7 +114,8 @@ export default function Course() {
         </div>
 
         {/* Courses Display */}
-        <div className="mt-6">
+        <div className="mt-6" key={activeSubject}>
+          
           {courses?.length ? (
             <>
               {/* Mobile View - Horizontal Card Design */}
@@ -149,66 +169,64 @@ export default function Course() {
               {/* Desktop View - Grid Layout */}
               <div className="hidden md:grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                 {courses.map((course) => (
-                  <Link key={course._id} href={`/courseDetails/${course._id}`}>
-                    <Card className="overflow-hidden rounded-2xl shadow-md hover:shadow-xl transition-all h-full flex flex-col">
-                      <Link href={`/courseDetails/${course._id}`}>
-                        <img
-                          src={course.image}
-                          alt={course.name}
-                          className="w-full h-48 object-cover"
-                        />
+                  <Card key={course._id} className="overflow-hidden rounded-2xl shadow-md hover:shadow-xl transition-all h-full flex flex-col cursor-pointer">
+                    <Link href={`/courseDetails/${course._id}`}>
+                      <img
+                        src={course.image}
+                        alt={course.name}
+                        className="w-full h-48 object-cover"
+                      />
 
-                        <div className="flex-1 p-4 flex flex-col">
-                          {/* Search Tags Section */}
-                          <div
-                            className="flex w-full gap-2 overflow-x-auto max-w-full mb-3"
-                            style={{
-                              scrollbarWidth: "thin",
-                              msOverflowStyle: "auto",
-                            }}
-                          >
-                            {course.searchTags.map(
-                              (tag: string, index: number) => (
-                                <span
-                                  key={index}
-                                  className="flex-shrink-0 px-2 py-1 bg-gray-200 rounded text-sm whitespace-nowrap"
-                                  style={{ minWidth: "max-content" }}
-                                >
-                                  {tag}
-                                </span>
-                              )
-                            )}
-                          </div>
-
-                          {/* Course Title */}
-                          <CardHeader className="flex-grow-0">
-                            <CardTitle className="text-lg font-bold text-[#0E3166] line-clamp-2">
-                              {course.name}
-                            </CardTitle>
-                          </CardHeader>
-
-                          {/* Description and Button */}
-                          <CardContent className="flex flex-col justify-between flex-grow">
-                            <p className="text-sm text-gray-600 line-clamp-2 mb-3">
-                              {course.description?.slice(0, 100)}...
-                            </p>
-                            <Button
-                              size="sm"
-                              className="bg-yellow-400 w-[140px] hover:bg-yellow-500 text-[#0E3166] font-semibold mt-auto"
-                            >
-                              View Details <ArrowRight />
-                            </Button>
-                          </CardContent>
+                      <div className="flex-1 p-4 flex flex-col">
+                        {/* Search Tags Section */}
+                        <div
+                          className="flex w-full gap-2 overflow-x-auto max-w-full mb-3"
+                          style={{
+                            scrollbarWidth: "thin",
+                            msOverflowStyle: "auto",
+                          }}
+                        >
+                          {course.searchTags.map(
+                            (tag: string, index: number) => (
+                              <span
+                                key={index}
+                                className="flex-shrink-0 px-2 py-1 bg-gray-200 rounded text-sm whitespace-nowrap"
+                                style={{ minWidth: "max-content" }}
+                              >
+                                {tag}
+                              </span>
+                            )
+                          )}
                         </div>
-                      </Link>
-                    </Card>
-                  </Link>
+
+                        {/* Course Title */}
+                        <CardHeader className="flex-grow-0">
+                          <CardTitle className="text-lg font-bold text-[#0E3166] line-clamp-2">
+                            {course.name}
+                          </CardTitle>
+                        </CardHeader>
+
+                        {/* Description and Button */}
+                        <CardContent className="flex flex-col justify-between flex-grow">
+                          <p className="text-sm text-gray-600 line-clamp-2 mb-3">
+                            {course.description?.slice(0, 100)}...
+                          </p>
+                          <Button
+                            size="sm"
+                            className="bg-yellow-400 w-[140px] hover:bg-yellow-500 text-[#0E3166] font-semibold mt-auto"
+                          >
+                            View Details <ArrowRight />
+                          </Button>
+                        </CardContent>
+                      </div>
+                    </Link>
+                  </Card>
                 ))}
               </div>
             </>
           ) : (
             <div className="w-full py-20 text-center text-gray-500">
-              No courses found
+              No courses found for {activeSubject === "all" ? "any subject" : activeSubject}
             </div>
           )}
         </div>

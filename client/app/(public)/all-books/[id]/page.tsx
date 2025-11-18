@@ -45,7 +45,7 @@ const BookDetailPage = () => {
 
   // ✅ Dynamic feature list
   const features = [
-    "High-quality book",
+    "High-quality Products",
     "Detailed educational content",
     "Secure processing",
     "Delivery across Bangladesh",
@@ -72,9 +72,9 @@ const BookDetailPage = () => {
           {/* Price */}
           <div className="text-center mb-5">
             <h2 className="text-3xl font-bold text-gray-900">
-              {book?.price ? `$${book.price}` : "Free"}
+              {book?.price ? `৳${book.price}` : "Free"}
             </h2>
-            <p className="text-gray-600 text-base mt-1">Hardcover Products with delivery</p>
+            {/* <p className="text-gray-600 text-base mt-1">Hardcover Products with delivery</p> */}
           </div>
 
           {/* Buttons */}
@@ -87,7 +87,7 @@ const BookDetailPage = () => {
               onClick={(e) => handleBuyClick(e, book?.id, book?.price)}
               className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg"
             >
-              Buy this Products
+              Buy this Product
             </Link>
           </div>
 
@@ -127,14 +127,14 @@ const BookDetailPage = () => {
           {book.description || "Detailed description of this book will be available soon."}
         </p>
 
-        <div className="flex flex-wrap items-center gap-3">
+        {/* <div className="flex flex-wrap items-center gap-3">
           <span className="px-3 py-1 rounded-full bg-blue-100 text-blue-700 text-sm flex items-center gap-1">
             <Layers size={14} /> Category: {book.category?.name || "N/A"}
           </span>
-          {/* <span className="px-3 py-1 rounded-full bg-purple-100 text-purple-700 text-sm flex items-center gap-1">
+          <span className="px-3 py-1 rounded-full bg-purple-100 text-purple-700 text-sm flex items-center gap-1">
             <ListTree size={14} /> Subcategory: {book.subcategory?.name || "N/A"}
-          </span> */}
-        </div>
+          </span>
+        </div> */}
       </div>
     </div>
   );

@@ -8,8 +8,6 @@ import catchAsync from "../utils/catchAsync";
 export const createBook = catchAsync(async (req: Request, res: Response): Promise<void> => {
     const file = (req as any).file;
     
-    // ❌ ভুল: if (file) - এটা বলে যদি file থাকে তাহলে error
-    // ✅ সঠিক: if (!file) - এটা বলে যদি file না থাকে তাহলে error
     if (!file) {
        throw new AppError(400, "Book image is required");
     }
@@ -19,7 +17,7 @@ export const createBook = catchAsync(async (req: Request, res: Response): Promis
       description: req.body.description,
       image: file.path,
       price: Number(req.body.price),
-      category: req.body.category,
+      ...(req.body.category && { category: req.body.category }), // ✅ শুধু category থাকলে add করবে
       imagePublicId: file.filename,
     };
 
@@ -47,7 +45,7 @@ export const updateBook = catchAsync(async (req: Request, res: Response): Promis
       name: req.body.name,
       description: req.body.description,
       price: Number(req.body.price),
-      category: req.body.category,
+      ...(req.body.category && { category: req.body.category }), // ✅ Optional handling
     };
 
     const file = (req as any).file;

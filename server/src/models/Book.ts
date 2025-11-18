@@ -8,19 +8,19 @@ export const BookSchema = z.object({
   description: z.string().min(10, "Description must be at least 10 characters"),
   image: z.string().url("Invalid image URL"),
   price: z.number().positive("Price must be a positive number"),
-  category: z.string().min(1, "Category ID is required"),
+  category: z.string().min(1, "Category ID is required").optional(), // ✅ Optional করা হলো
   imagePublicId: z.string().optional(),
 });
 
-// Zod validation schema for updates (all fields optional except ID)
+// Zod validation schema for updates
 export const UpdateBookSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters").optional(),
   description: z.string().min(10, "Description must be at least 10 characters").optional(),
   image: z.string().url("Invalid image URL").optional(),
   price: z.number().positive("Price must be a positive number").optional(),
-  category: z.string().min(1, "Category ID is required").optional(),
+  category: z.string().min(1, "Category ID is required").optional(), // ✅ Already optional
   imagePublicId: z.string().optional(),
-}).partial(); // Makes all fields optional
+}).partial();
 
 export type BookInput = z.infer<typeof BookSchema>;
 export type UpdateBookInput = z.infer<typeof UpdateBookSchema>;
@@ -31,7 +31,7 @@ export interface IBook extends Document {
   image: string;
   price: number;
   imagePublicId?: string;
-  category: mongoose.Types.ObjectId;
+  category?: mongoose.Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -62,8 +62,8 @@ const bookSchema: Schema = new Schema(
     },
     category: { 
       type: Schema.Types.ObjectId, 
-      ref: "Category", 
-      required: [true, "Category is required"] 
+      ref: "Category",
+      required: false, // ✅ Optional করা হলো
     },
     imagePublicId: {
       type: String,

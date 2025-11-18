@@ -401,10 +401,10 @@ export default function CourseDetails() {
                     <VideoIcon className="h-4 w-4" />
                     <span>{getTotalVideos()} টি ভিডিও</span>
                   </div>
-                  <div className="flex items-center gap-2">
+                  {/* <div className="flex items-center gap-2">
                     <Clock className="h-4 w-4" />
                     <span>{getTotalDuration()} মোট সময়</span>
-                  </div>
+                  </div> */}
                   <div className="flex items-center gap-2">
                     <BookOpen className="h-4 w-4" />
                     <span>{courseData.subcategories?.length || 0} টি অধ্যায়</span>

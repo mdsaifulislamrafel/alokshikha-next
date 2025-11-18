@@ -186,7 +186,7 @@ const Books = () => {
                 <div className="mt-auto pt-3 border-t flex items-center justify-between">
   <div className="flex items-center gap-2 text-blue-600 font-semibold">
     <Tag size={18} />
-    <span className="text-lg">{book.price ? `$${book.price}` : "Free"}</span>
+    <span className="text-lg">{book.price ? `৳${book.price}` : "Free"}</span>
   </div>
 
   <div className="flex items-center gap-3">

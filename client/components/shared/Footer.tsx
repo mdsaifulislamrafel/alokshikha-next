@@ -1,6 +1,6 @@
 // app/components/Footer.tsx
 import Link from "next/link";
-import { Facebook, Youtube, Phone, Mail, MapPin } from "lucide-react";
+import { Facebook, Youtube, Phone, Mail, MapPin, Heart } from "lucide-react";
 import Image from "next/image";
 
 const Footer = () => {
@@ -41,7 +41,7 @@ const Footer = () => {
           <h3 className="font-semibold mb-4">Contact</h3>
           <p className="flex items-center space-x-2 mb-2">
             <Phone className="w-5 h-5 text-yellow-400" />
-            <span>01753-818619</span>
+            <span>01733327171</span>
           </p>
           <p className="flex items-center space-x-2 mb-2">
             <Mail className="w-5 h-5 text-yellow-400" />
@@ -82,11 +82,18 @@ const Footer = () => {
       </div>
 
       {/* Bottom Section */}
-      <div className="border-t border-white/20">
+      <div className="border-t border-white/20 flex items-center justify-evenly">
         <p className="text-sm text-center py-2">
           Copyright © {new Date().getFullYear()} ALOK SHIKHA, All Rights
           Reserved.
         </p>
+        <a href="https://lenscafestudio.com" target="_blank">
+              <div className="flex items-center gap-1 text-gray-400 text-sm">
+                <span>Developed by</span>
+                <Heart className="w-4 h-4 text-red-500" />
+                <span>LensCafe Studio</span>
+              </div>
+            </a>
       </div>
     </footer>
   );

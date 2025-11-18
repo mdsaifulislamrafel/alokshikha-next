@@ -96,12 +96,12 @@ export default function BannerForm({
 
   const onSubmit = async (data: BannerFormType | BannerUpdateFormType) => {
     try {
-      const formData = new FormData();
-      formData.append("bannerCategory", data.category);
-      formData.append("bannerOffer", data.discount || "0");
-
       if (isUpdateMode && currentBanner) {
         // Update mode
+        const formData = new FormData();
+        formData.append("bannerCategory", data.category);
+        formData.append("bannerOffer", data.discount || "0");
+        
         if (data.image && data.image.length > 0) {
           formData.append("bannerImage", data.image[0]);
         }
@@ -114,7 +114,11 @@ export default function BannerForm({
           toast.error("Image is required");
           return;
         }
+
+        const formData = new FormData();
         formData.append("bannerImage", data.image[0]);
+        formData.append("bannerCategory", data.category);
+        formData.append("bannerOffer", data.discount || "0");
         
         await createBanner(formData).unwrap();
         toast.success("Banner created successfully");

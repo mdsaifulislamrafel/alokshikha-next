@@ -5,17 +5,7 @@ import type { BannerApiResponse } from './bannerTypes';
 export const bannerApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     createBanner: builder.mutation({
-      query: (data) => {
-        const formData = new FormData();
-        
-        formData.append('bannerImage', data.bannerImage);
-        formData.append("bannerCategory", data.category);
-        formData.append("bannerOffer", data.discount);
-
-        if (data.bannerSubCategory) {
-          formData.append("bannerSubCategory", data.subCategory);
-        }
-        
+      query: (formData) => {
         return {
           url: '/banner',
           method: 'POST',

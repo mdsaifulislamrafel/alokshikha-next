@@ -5,7 +5,7 @@ export interface Books {
   image: string;
   price: number;
   imagePublicId?: string;
-  category: string;
+  category?: string; 
 }
 
 export interface BookApiResponse {

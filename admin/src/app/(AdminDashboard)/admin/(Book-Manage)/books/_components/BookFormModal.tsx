@@ -38,7 +38,7 @@ const bookFormSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters"),
   description: z.string().min(10, "Description must be at least 10 characters"),
   price: z.string().min(1, "Price is required"),
-  category: z.string().min(1, "Category is required"),
+  category: z.string().optional(), // ✅ Optional করা হলো
   image: z.any().optional(),
 });
 
@@ -66,46 +66,49 @@ export default function BookFormModal({
   });
 
   const onSubmit = async (data: BookFormValues) => {
-    try {
-      const formData = new FormData();
-      formData.append("name", data.name);
-      formData.append("description", data.description);
-      formData.append("price", data.price);
+  try {
+    const formData = new FormData();
+    formData.append("name", data.name);
+    formData.append("description", data.description);
+    formData.append("price", data.price);
+    
+    // ✅ Category শুধু থাকলে পাঠাবে
+    if (data.category) {
       formData.append("category", data.category);
-
-      // Image handling - create এর জন্য required
-      if (mode === "create") {
-        if (!data.image?.[0]) {
-          toast.error("Please select an image");
-          return;
-        }
-        formData.append("image", data.image[0]);
-      } else {
-        // Update এর জন্য optional
-        if (data.image?.[0]) {
-          formData.append("image", data.image[0]);
-        }
-      }
-
-      if (mode === "create") {
-        await createBook(formData).unwrap();
-        toast.success("Book added successfully");
-        form.reset();
-      } else if (mode === "update" && defaultValues?.id) {
-        await updateBook({ id: defaultValues.id, formData }).unwrap();
-        toast.success("Book updated successfully");
-      }
-
-      setOpen(false);
-    } catch (error: any) {
-      console.error("Error:", error);
-      const errorMessage =
-        error?.data?.message || 
-        error?.message || 
-        `Book cannot be ${mode === "create" ? "added" : "updated"}`;
-      toast.error(errorMessage);
     }
-  };
+
+    // Image handling
+    if (mode === "create") {
+      if (!data.image?.[0]) {
+        toast.error("Please select an image");
+        return;
+      }
+      formData.append("image", data.image[0]);
+    } else {
+      if (data.image?.[0]) {
+        formData.append("image", data.image[0]);
+      }
+    }
+
+    if (mode === "create") {
+      await createBook(formData).unwrap();
+      toast.success("Book added successfully");
+      form.reset();
+    } else if (mode === "update" && defaultValues?.id) {
+      await updateBook({ id: defaultValues.id, formData }).unwrap();
+      toast.success("Book updated successfully");
+    }
+
+    setOpen(false);
+  } catch (error: any) {
+    console.error("Error:", error);
+    const errorMessage =
+      error?.data?.message || 
+      error?.message || 
+      `Book cannot be ${mode === "create" ? "added" : "updated"}`;
+    toast.error(errorMessage);
+  }
+};
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -163,21 +166,21 @@ export default function BookFormModal({
           {/* Category Select */}
           <div>
             <Select
-              onValueChange={(value) => form.setValue("category", value)}
-              value={form.watch("category")}
-              disabled={categoryLoading}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select a category" />
-              </SelectTrigger>
-              <SelectContent>
-                {categories?.map((cat: any) => (
-                  <SelectItem key={cat._id || cat.id} value={cat._id || cat.id}>
-                    {cat.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+    onValueChange={(value) => form.setValue("category", value)}
+    value={form.watch("category")}
+    disabled={categoryLoading}
+  >
+    <SelectTrigger>
+      <SelectValue placeholder="Select a category (optional)" />
+    </SelectTrigger>
+    <SelectContent>
+      {categories?.map((cat: any) => (
+        <SelectItem key={cat._id || cat.id} value={cat._id || cat.id}>
+          {cat.name}
+        </SelectItem>
+      ))}
+    </SelectContent>
+  </Select>
             {form.formState.errors.category && (
               <p className="text-red-500 text-sm mt-1">
                 {form.formState.errors.category.message}

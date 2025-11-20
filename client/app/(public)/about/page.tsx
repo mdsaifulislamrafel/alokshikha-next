@@ -13,7 +13,7 @@ const About = () => {
           </h1>
           <div className="w-24 h-1 bg-gradient-to-r from-yellow-400 to-orange-400 mx-auto mb-6 rounded-full"></div>
           <p className="text-xl md:text-2xl text-blue-100 max-w-3xl mx-auto leading-relaxed font-light">
-            ALOK SHIKHA, where <span className="font-semibold text-white">#SmartEducation</span> begins
+            ALOK SHIKHA, where <span className="font-semibold text-white">SmartEducation</span> begins
           </p>
         </div>
       </section>
@@ -25,7 +25,6 @@ const About = () => {
             <div className="text-center mb-12">
               <h2 className="text-4xl font-bold text-gray-800 mb-4 relative inline-block">
                 Welcome to ALOK SHIKHA
-                <div className="absolute bottom-0 left-1/2 transform -translate-x-1/2 w-16 h-1 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full"></div>
               </h2>
             </div>
             <div className="bg-gradient-to-br from-white to-blue-50 p-10 rounded-2xl shadow-lg border border-blue-100 transform hover:shadow-xl transition-all duration-300">
@@ -108,7 +107,6 @@ const About = () => {
             <div className="text-center mb-12">
               <h3 className="text-4xl font-bold text-gray-800 mb-4 relative inline-block">
                 Our Vision
-                <div className="absolute bottom-0 left-1/2 transform -translate-x-1/2 w-16 h-1 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full"></div>
               </h3>
             </div>
             <div className="bg-gradient-to-r from-blue-500 to-purple-600 text-white p-10 rounded-2xl shadow-xl relative overflow-hidden">
@@ -155,7 +153,7 @@ const About = () => {
               <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
                 <div className="bg-gradient-to-r from-gray-800 to-blue-900 text-white px-8 py-4 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
                   <span className="text-lg font-semibold">
-                    #SmartEducation starts here at ALOK SHIKHA!
+                    SmartEducation starts here at ALOK SHIKHA!
                   </span>
                 </div>
                 <div className="bg-gradient-to-r from-orange-500 to-red-500 text-white px-6 py-4 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">

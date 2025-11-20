@@ -92,11 +92,11 @@ export default function BookFormModal({
 
     if (mode === "create") {
       await createBook(formData).unwrap();
-      toast.success("Book added successfully");
+      toast.success("Product added successfully");
       form.reset();
     } else if (mode === "update" && defaultValues?.id) {
       await updateBook({ id: defaultValues.id, formData }).unwrap();
-      toast.success("Book updated successfully");
+      toast.success("Product updated successfully");
     }
 
     setOpen(false);
@@ -114,7 +114,7 @@ export default function BookFormModal({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         {mode === "create" ? (
-          <Button>Add Book</Button>
+          <Button>Add Product</Button>
         ) : (
           <Button variant="outline">Update</Button>
         )}
@@ -122,13 +122,13 @@ export default function BookFormModal({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {mode === "create" ? "Create Book" : "Update Book"}
+            {mode === "create" ? "Create Product" : "Update Product"}
           </DialogTitle>
         </DialogHeader>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3">
           {/* Book Name */}
           <div>
-            <Input placeholder="Book Name" {...form.register("name")} />
+            <Input placeholder="Product Name" {...form.register("name")} />
             {form.formState.errors.name && (
               <p className="text-red-500 text-sm mt-1">
                 {form.formState.errors.name.message}

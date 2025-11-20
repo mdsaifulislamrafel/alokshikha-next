@@ -30,7 +30,10 @@ const Footer = () => {
             >
               <Facebook className="w-5 h-5 hover:text-yellow-400" />
             </Link>
-            <Link href="https://www.youtube.com/@AlokShikhaofficial" target="_blank">
+            <Link
+              href="https://www.youtube.com/@AlokShikhaofficial"
+              target="_blank"
+            >
               <Youtube className="w-5 h-5 hover:text-yellow-400" />
             </Link>
           </div>
@@ -82,18 +85,19 @@ const Footer = () => {
       </div>
 
       {/* Bottom Section */}
-      <div className="border-t border-white/20 flex items-center justify-evenly">
-        <p className="text-sm text-center py-2">
+      <div className="border-t border-white/20 flex flex-col md:flex-row items-center justify-between gap-2 py-2 md:w-[80%] mx-auto">
+        <p className="text-sm text-center">
           Copyright © {new Date().getFullYear()} ALOK SHIKHA, All Rights
           Reserved.
         </p>
+
         <a href="https://lenscafestudio.com" target="_blank">
-              <div className="flex items-center gap-1 text-gray-400 text-sm">
-                <span>Developed by</span>
-                <Heart className="w-4 h-4 text-red-500" />
-                <span>LensCafe Studio</span>
-              </div>
-            </a>
+          <div className="flex items-center gap-1 text-gray-400 text-sm">
+            <span>Developed by</span>
+            <Heart className="w-4 h-4 text-red-500" />
+            <span>LensCafe Studio</span>
+          </div>
+        </a>
       </div>
     </footer>
   );

@@ -245,8 +245,8 @@ export default function Filters() {
                   ? "Updating..."
                   : "Creating..."
                 : isEditing
-                ? "Update Filter"
-                : "Create Filter"}
+                ? "Update Classes"
+                : "Create Classes"}
             </Button>
           </form>
         </DialogContent>

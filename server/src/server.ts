@@ -39,8 +39,6 @@ app.use(
     origin: [
       "http://localhost:3000",
       "http://localhost:3001",
-      'https://education-client-beryl.vercel.app',
-      'https://admin-swart-sigma-18.vercel.app',
       'https://alokshikha.com',
       'https://admin.alokshikha.com'
     ],
@@ -73,7 +71,7 @@ app.use("/api/shipping-fee", shippingFeeRouter);
 
 // Health check
 app.get("/", (_req, res) => {
-  res.status(200).json({ status: "Alok shikha server is raining" });
+  res.status(200).json({ status: "Alokshikha server is raining" });
 });
 
 app.use(globalErrorHandler)

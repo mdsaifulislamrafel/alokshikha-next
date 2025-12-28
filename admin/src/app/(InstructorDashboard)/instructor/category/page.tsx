@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/table";
 import { ISubcategory } from "@/redux/features/subcategory/subcategory.types";
 import { useGetSubcategoriesQuery } from "@/redux/features/subcategory/subcategoryApi";
-import { getCurrentUser } from "@/redux/features/auth/auth";
+import { useGetCurrentUserQuery } from "@/redux/features/auth/authApi"; // ✅ এই import যোগ করুন
 import { Edit, MoreHorizontal, Plus, Search, Trash2 } from "lucide-react";
 import { useState, useMemo } from "react";
 import toast from "react-hot-toast";
@@ -35,9 +35,9 @@ const InstructorSubcategoriesPage = () => {
   const [preSelectedCategory, setPreSelectedCategory] = useState<string | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
-  // Get current instructor user
-  const user = getCurrentUser();
-  const assignedCategories = user?.assignedCategories || [];
+  // ✅ RTK Query দিয়ে current user fetch করুন
+  const { data: userData, isLoading: isUserLoading } = useGetCurrentUserQuery();
+  const assignedCategories = userData?.data?.assignedCategories || [];
 
   // Get all subcategories
   const {
@@ -119,7 +119,8 @@ const InstructorSubcategoriesPage = () => {
     setPreSelectedCategory(null);
   };
 
-  if (isLoading) {
+  // ✅ User loading state যোগ করুন
+  if (isLoading || isUserLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-gray-900"></div>

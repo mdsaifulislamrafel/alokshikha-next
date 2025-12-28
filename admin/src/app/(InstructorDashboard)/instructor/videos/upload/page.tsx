@@ -9,9 +9,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Progress } from "@/components/ui/progress";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Upload, Video, AlertCircle, CheckCircle, Loader2 } from "lucide-react";
+import { Upload, Video, AlertCircle, CheckCircle, Loader2, Youtube } from "lucide-react";
 import { useGetSubcategoriesQuery } from "@/redux/features/subcategory/subcategoryApi";
 import { useCreateVideoMutation } from "@/redux/features/video/videoApi";
 import { getCurrentUser } from "@/redux/features/auth/auth";
@@ -24,10 +25,40 @@ const videoSchema = z.object({
   description: z.string().optional(),
   category: z.string().min(1, "Please select a category"),
   subcategory: z.string().min(1, "Please select a subcategory"),
-  video: z.any()
-    .refine((files) => files?.length == 1, "Please upload a video file")
-    .refine((files) => files?.[0]?.size <= 1024 * 1024 * 1024, "File size cannot exceed 500MB")
-    .refine((files) => files?.[0]?.type.startsWith("video/"), "Only video files are allowed"),
+  videoType: z
+        .enum(["vdocipher", "youtube"])
+        .refine((value) => value !== undefined, {
+          message: "Please select a video type",
+        }),
+  youtubeUrl: z.string().optional(),
+  video: z.any().optional(),
+}).refine((data) => {
+  if (data.videoType === "youtube") {
+    return !!data.youtubeUrl && data.youtubeUrl.trim().length > 0;
+  }
+  if (data.videoType === "vdocipher") {
+    return data.video?.length === 1;
+  }
+  return false;
+}, {
+  message: "Please provide either a YouTube URL or upload a video file",
+  path: ["video"],
+}).refine((data) => {
+  if (data.videoType === "vdocipher" && data.video?.[0]) {
+    return data.video[0].size <= 500 * 1024 * 1024;
+  }
+  return true;
+}, {
+  message: "File size cannot exceed 500MB",
+  path: ["video"],
+}).refine((data) => {
+  if (data.videoType === "vdocipher" && data.video?.[0]) {
+    return data.video[0].type.startsWith("video/");
+  }
+  return true;
+}, {
+  message: "Only video files are allowed",
+  path: ["video"],
 });
 
 type VideoFormData = z.infer<typeof videoSchema>;
@@ -70,12 +101,16 @@ export default function InstructorVideoUpload() {
       description: "",
       category: "",
       subcategory: "",
+      videoType: "youtube",
+      youtubeUrl: "",
       video: null,
     },
   });
 
   const watchCategory = watch("category");
   const watchVideo = watch("video");
+  const watchVideoType = watch("videoType");
+  const watchYoutubeUrl = watch("youtubeUrl");
 
   // Handle category change
   useEffect(() => {
@@ -83,16 +118,32 @@ export default function InstructorVideoUpload() {
     setValue("subcategory", "");
   }, [watchCategory, setValue]);
 
-  // Generate video preview
+  // Generate video preview for VdoCipher uploads
   useEffect(() => {
-    if (watchVideo && watchVideo[0]) {
+    if (watchVideoType === "vdocipher" && watchVideo && watchVideo[0]) {
       const url = URL.createObjectURL(watchVideo[0]);
       setPreviewUrl(url);
       return () => URL.revokeObjectURL(url);
     } else {
       setPreviewUrl(null);
     }
-  }, [watchVideo]);
+  }, [watchVideo, watchVideoType]);
+
+  // Extract YouTube video ID for preview
+  const getYouTubeEmbedUrl = (url: string) => {
+    const patterns = [
+      /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([^&\n?#]+)/,
+      /^([a-zA-Z0-9_-]{11})$/
+    ];
+    
+    for (const pattern of patterns) {
+      const match = url.match(pattern);
+      if (match) {
+        return `https://www.youtube.com/embed/${match[1]}`;
+      }
+    }
+    return null;
+  };
 
   const onSubmit = async (data: VideoFormData) => {
     try {
@@ -102,23 +153,34 @@ export default function InstructorVideoUpload() {
       formData.append("title", data.title);
       formData.append("description", data.description || "");
       formData.append("subcategory", data.subcategory);
-      formData.append("video", data.video[0]);
+      formData.append("videoType", data.videoType);
 
-      // Simulate progress
-      const progressInterval = setInterval(() => {
-        setUploadProgress(prev => {
-          if (prev >= 90) {
-            clearInterval(progressInterval);
-            return prev;
-          }
-          return prev + 10;
-        });
-      }, 500);
+      if (data.videoType === "youtube" && data.youtubeUrl) {
+        formData.append("youtubeUrl", data.youtubeUrl);
+      } else if (data.videoType === "vdocipher" && data.video?.[0]) {
+        formData.append("video", data.video[0]);
+      }
 
-      const result = await createVideo(formData).unwrap();
-      
-      clearInterval(progressInterval);
-      setUploadProgress(100);
+      // Simulate progress for VdoCipher uploads
+      if (data.videoType === "vdocipher") {
+        const progressInterval = setInterval(() => {
+          setUploadProgress(prev => {
+            if (prev >= 90) {
+              clearInterval(progressInterval);
+              return prev;
+            }
+            return prev + 10;
+          });
+        }, 500);
+
+        const result = await createVideo(formData).unwrap();
+        clearInterval(progressInterval);
+        setUploadProgress(100);
+      } else {
+        // YouTube videos are instant
+        await createVideo(formData).unwrap();
+        setUploadProgress(100);
+      }
       
       toast.success("Video uploaded successfully!");
       
@@ -192,7 +254,7 @@ export default function InstructorVideoUpload() {
                     )}
                   />
                   {errors.category && (
-                    <p className="text-red-500 text-sm mt-1">{errors.category.message as React.ReactNode}</p>
+                    <p className="text-red-500 text-sm mt-1">{errors.category.message}</p>
                   )}
                 </div>
 
@@ -221,7 +283,7 @@ export default function InstructorVideoUpload() {
                     )}
                   />
                   {errors.subcategory && (
-                    <p className="text-red-500 text-sm mt-1">{errors.subcategory.message as React.ReactNode}</p>
+                    <p className="text-red-500 text-sm mt-1">{errors.subcategory.message}</p>
                   )}
                   {selectedCategory && filteredSubcategories.length === 0 && !subcategoriesLoading && (
                     <p className="text-amber-600 text-sm mt-1">
@@ -238,7 +300,7 @@ export default function InstructorVideoUpload() {
                     className={errors.title ? "border-red-500" : ""}
                   />
                   {errors.title && (
-                    <p className="text-red-500 text-sm mt-1">{errors.title.message as React.ReactNode}</p>
+                    <p className="text-red-500 text-sm mt-1">{errors.title.message}</p>
                   )}
                 </div>
 
@@ -252,20 +314,72 @@ export default function InstructorVideoUpload() {
                 </div>
 
                 <div>
-                  <Label htmlFor="video">Video File *</Label>
-                  <Input
-                    type="file"
-                    accept="video/*"
-                    {...register("video")}
-                    className={errors.video ? "border-red-500" : ""}
+                  <Label>Video Type *</Label>
+                  <Controller
+                    name="videoType"
+                    control={control}
+                    render={({ field }) => (
+                      <RadioGroup
+                        onValueChange={field.onChange}
+                        value={field.value}
+                        className="flex flex-col space-y-2 mt-2"
+                      >
+                        <div className="flex items-center space-x-2">
+                          <RadioGroupItem value="youtube" id="youtube" />
+                          <Label htmlFor="youtube" className="font-normal cursor-pointer flex items-center gap-2">
+                            <Youtube className="w-4 h-4 text-red-600" />
+                            YouTube Link
+                          </Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <RadioGroupItem value="vdocipher" id="vdocipher" />
+                          <Label htmlFor="vdocipher" className="font-normal cursor-pointer flex items-center gap-2">
+                            <Upload className="w-4 h-4" />
+                            Upload Video (VdoCipher)
+                          </Label>
+                        </div>
+                      </RadioGroup>
+                    )}
                   />
-                  {errors.video && (
-                    <p className="text-red-500 text-sm mt-1">{errors.video.message as React.ReactNode}</p>
+                  {errors.videoType && (
+                    <p className="text-red-500 text-sm mt-1">{errors.videoType.message}</p>
                   )}
-                  <p className="text-xs text-gray-500 mt-1">
-                    Supported formats: MP4, MOV, AVI, etc. (max 500MB)
-                  </p>
                 </div>
+
+                {watchVideoType === "youtube" && (
+                  <div>
+                    <Label htmlFor="youtubeUrl">YouTube URL *</Label>
+                    <Input
+                      {...register("youtubeUrl")}
+                      placeholder="https://www.youtube.com/watch?v=..."
+                      className={errors.youtubeUrl ? "border-red-500" : ""}
+                    />
+                    {errors.youtubeUrl && (
+                      <p className="text-red-500 text-sm mt-1">{errors.youtubeUrl.message}</p>
+                    )}
+                    <p className="text-xs text-gray-500 mt-1">
+                      Paste YouTube video URL or video ID
+                    </p>
+                  </div>
+                )}
+
+                {watchVideoType === "vdocipher" && (
+                  <div>
+                    <Label htmlFor="video">Video File *</Label>
+                    <Input
+                      type="file"
+                      accept="video/*"
+                      {...register("video")}
+                      className={errors.video ? "border-red-500" : ""}
+                    />
+                    {errors.video && (
+                      <p className="text-red-500 text-sm mt-1">{errors.video.message as string}</p>
+                    )}
+                    <p className="text-xs text-gray-500 mt-1">
+                      Supported formats: MP4, MOV, AVI, etc. (max 500MB)
+                    </p>
+                  </div>
+                )}
 
                 {uploadProgress > 0 && uploadProgress < 100 && (
                   <div className="space-y-2">
@@ -295,8 +409,12 @@ export default function InstructorVideoUpload() {
                     </>
                   ) : (
                     <>
-                      <Upload className="mr-2 h-4 w-4" />
-                      Upload Video
+                      {watchVideoType === "youtube" ? (
+                        <Youtube className="mr-2 h-4 w-4" />
+                      ) : (
+                        <Upload className="mr-2 h-4 w-4" />
+                      )}
+                      {watchVideoType === "youtube" ? "Add YouTube Video" : "Upload Video"}
                     </>
                   )}
                 </Button>
@@ -313,28 +431,66 @@ export default function InstructorVideoUpload() {
               <CardDescription>Preview your video before uploading</CardDescription>
             </CardHeader>
             <CardContent>
-              {previewUrl ? (
+              {watchVideoType === "youtube" && watchYoutubeUrl ? (
+                <div className="aspect-video bg-black rounded-lg overflow-hidden">
+                  {getYouTubeEmbedUrl(watchYoutubeUrl) ? (
+                    <iframe
+                      src={getYouTubeEmbedUrl(watchYoutubeUrl)!}
+                      className="w-full h-full"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                  ) : (
+                    <div className="flex items-center justify-center h-full text-white">
+                      Invalid YouTube URL
+                    </div>
+                  )}
+                </div>
+              ) : watchVideoType === "vdocipher" && previewUrl ? (
                 <div className="aspect-video bg-black rounded-lg overflow-hidden">
                   <video src={previewUrl} controls className="w-full h-full object-contain" />
                 </div>
               ) : (
                 <div className="flex flex-col justify-center items-center h-64 bg-gray-100 rounded-lg border-2 border-dashed">
-                  <Video className="h-12 w-12 text-gray-400 mb-4" />
-                  <p className="text-gray-500 text-center">
-                    Video preview will appear here after selecting a file
-                  </p>
+                  {watchVideoType === "youtube" ? (
+                    <>
+                      <Youtube className="h-12 w-12 text-gray-400 mb-4" />
+                      <p className="text-gray-500 text-center">
+                        YouTube video preview will appear here
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <Video className="h-12 w-12 text-gray-400 mb-4" />
+                      <p className="text-gray-500 text-center">
+                        Video preview will appear here after selecting a file
+                      </p>
+                    </>
+                  )}
                 </div>
               )}
 
               <div className="mt-6">
-                <h3 className="font-medium mb-2">Upload Instructions:</h3>
-                <ul className="list-disc pl-5 space-y-1 text-sm text-gray-600">
-                  <li>You can only upload videos to your assigned categories</li>
-                  <li>Video file must not exceed 500MB</li>
-                  <li>Supported formats: MP4, MOV, AVI, etc.</li>
-                  <li>Make sure to create subcategories before uploading videos</li>
-                  <li>Video upload may take some time, please be patient</li>
-                </ul>
+                <h3 className="font-medium mb-2">
+                  {watchVideoType === "youtube" ? "YouTube Video Instructions:" : "Upload Instructions:"}
+                </h3>
+                {watchVideoType === "youtube" ? (
+                  <ul className="list-disc pl-5 space-y-1 text-sm text-gray-600">
+                    <li>Paste a valid YouTube video URL or video ID</li>
+                    <li>Supported formats: youtube.com/watch?v=..., youtu.be/..., or video ID</li>
+                    <li>Make sure the video is public or unlisted</li>
+                    <li>Video will be embedded directly from YouTube</li>
+                    <li>No storage quota limits for YouTube videos</li>
+                  </ul>
+                ) : (
+                  <ul className="list-disc pl-5 space-y-1 text-sm text-gray-600">
+                    <li>You can only upload videos to your assigned categories</li>
+                    <li>Video file must not exceed 500MB</li>
+                    <li>Supported formats: MP4, MOV, AVI, etc.</li>
+                    <li>Make sure to create subcategories before uploading</li>
+                    <li>Video upload may take some time, please be patient</li>
+                  </ul>
+                )}
               </div>
 
               {error && (

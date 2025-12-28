@@ -16,7 +16,6 @@ const [selectedQuiz, setSelectedQuiz] = useState<any>(null);
   const { data: quizRes, isLoading } = useGetQuizQuery();
 
   const quizes = quizRes?.data || [];
-  console.log(quizes);
 
   if (isLoading) return <LoadingState message="Loading quizzes..." />;
 

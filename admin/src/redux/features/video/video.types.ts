@@ -2,7 +2,9 @@ export interface Video {
   _id: string;
   title: string;
   description?: string;
-  vdoCipherId: string;
+  videoType: "vdocipher" | "youtube";
+  vdoCipherId?: string;
+  youtubeUrl?: string;
   duration: number;
   subcategory: string | {
     _id: string;
@@ -18,13 +20,19 @@ export interface VideoInput {
   title: string;
   description?: string;
   subcategory: string;
-  videoFile: File;
+  videoType: "vdocipher" | "youtube";
+  videoFile?: File;
+  youtubeUrl?: string;
 }
 
 export interface PlaybackInfo {
-  otp: string;
-  playbackInfo: string;
+  videoType: "vdocipher" | "youtube";
+  // For VdoCipher videos
+  otp?: string;
+  playbackInfo?: string;
   ttl?: number;
+  // For YouTube videos
+  youtubeUrl?: string;
 }
 
 export interface VideoApiResponse<T> {
@@ -66,7 +74,7 @@ export interface VideoUploadProgress {
 }
 
 export interface VideoError {
-  type: 'quota_limit_reached' | 'upload_failed' | 'vdocipher_error' | 'server_error' | 'validation_error';
+  type: 'quota_limit_reached' | 'upload_failed' | 'vdocipher_error' | 'server_error' | 'validation_error' | 'invalid_youtube_url';
   message: string;
   quotaExceeded?: boolean;
 }

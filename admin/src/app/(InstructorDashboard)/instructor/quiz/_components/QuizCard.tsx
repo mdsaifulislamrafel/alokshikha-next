@@ -70,7 +70,7 @@ const QuizCard: React.FC<QuizCardProps> = ({ quiz, onEdit }) => {
 
         <span className="flex gap-3 justify-end items-center">
           <Link
-            href={`/instructor/quiz/questions/${quiz._id}`}
+            href={`/admin/quiz/questions/${quiz._id}`}
             className="text-blue-400 hover:underline"
           >
             Questions

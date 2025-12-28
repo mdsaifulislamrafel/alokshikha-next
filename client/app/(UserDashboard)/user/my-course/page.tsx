@@ -6,7 +6,8 @@ import { useGetPaymentByIdQuery } from "@/redux/features/payment/paymentApi";
 import { useGetVideoPlaybackInfoQuery } from "@/redux/features/video/videoApi";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { ChevronDown, Play, CheckCircle, Circle, Loader2, AlertCircle, RotateCw, ChevronLeft, ChevronRight } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { ChevronDown, Play, CheckCircle, Circle, Loader2, AlertCircle, RotateCcw, ChevronLeft, ChevronRight, Youtube, Upload } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
@@ -16,6 +17,8 @@ interface Video {
   title: string;
   description?: string;
   duration: number;
+  videoType?: "vdocipher" | "youtube";
+  youtubeUrl?: string;
   isPlaying?: boolean;
 }
 
@@ -38,15 +41,34 @@ interface PaymentItemPopulated {
 }
 
 interface PlaybackInfo {
-  otp: string;
-  playbackInfo: string;
+  videoType: "vdocipher" | "youtube";
+  otp?: string;
+  playbackInfo?: string;
+  youtubeUrl?: string;
 }
 
 interface PlaybackResponse {
   data?: PlaybackInfo;
+  videoType?: "vdocipher" | "youtube";
   otp?: string;
   playbackInfo?: string;
+  youtubeUrl?: string;
 }
+
+// Extract YouTube video ID
+const extractYouTubeId = (url: string): string | null => {
+  if (!url) return null;
+  const patterns = [
+    /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([^&\n?#]+)/,
+    /^([a-zA-Z0-9_-]{11})$/
+  ];
+  
+  for (const pattern of patterns) {
+    const match = url.match(pattern);
+    if (match) return match[1];
+  }
+  return null;
+};
 
 const MyCourses = () => {
   // State for tracking navigation and selected items
@@ -73,31 +95,34 @@ const MyCourses = () => {
     isError: playbackError,
     refetch: refetchPlayback
   } = useGetVideoPlaybackInfoQuery(selectedVideo?._id || "", {
-    skip: !selectedVideo?._id
+    skip: !selectedVideo?._id || selectedVideo?.videoType === "youtube"
   });
 
   // ✅ Extract playback info with proper typing
   const playbackInfo: PlaybackInfo | undefined = (() => {
     if (!playbackResponse) return undefined;
     
-    // Check if response has nested data property
     const response = playbackResponse as PlaybackResponse;
+    
+    // Check if response has nested data property
     if (response.data) {
       return response.data;
     }
     
-    // Check if response itself is PlaybackInfo
-    if (response.otp && response.playbackInfo) {
+    // Check for direct properties
+    if (response.videoType) {
       return {
+        videoType: response.videoType,
         otp: response.otp,
-        playbackInfo: response.playbackInfo
+        playbackInfo: response.playbackInfo,
+        youtubeUrl: response.youtubeUrl
       };
     }
     
     return undefined;
   })();
 
-  // Filter approved courses - cast to any first then to our type
+  // Filter approved courses
   const coursesData: PaymentItemPopulated[] = (MyPayments as any)?.filter((course: any) => 
     course.itemType === "course" && 
     course.status === "approved" && 
@@ -147,7 +172,6 @@ const MyCourses = () => {
   // Handle video click
   const handleVideoClick = (video: Video) => {
     setSelectedVideo(video);
-    // Redux query automatically refetch করবে যখন selectedVideo change হবে
   };
 
   // Retry loading function
@@ -211,6 +235,11 @@ const MyCourses = () => {
   };
 
   const videoInfo = getCurrentVideoInfo();
+
+  // Get YouTube embed URL
+  const youtubeEmbedUrl = selectedVideo?.videoType === "youtube" && selectedVideo?.youtubeUrl
+    ? `https://www.youtube.com/embed/${extractYouTubeId(selectedVideo.youtubeUrl)}`
+    : null;
 
   if (isUserLoading || isLoading) {
     return (
@@ -305,7 +334,7 @@ const MyCourses = () => {
                                             : "hover:bg-accent"
                                         )}
                                       >
-                                        <div className="flex items-center gap-2">
+                                        <div className="flex items-center gap-2 flex-1 min-w-0">
                                           {selectedVideo?._id === video._id ? (
                                             <Play className="h-4 w-4 flex-shrink-0" />
                                           ) : video.isPlaying ? (
@@ -314,8 +343,11 @@ const MyCourses = () => {
                                             <Circle className="h-4 w-4 flex-shrink-0" />
                                           )}
                                           <span className="text-sm truncate">{video.title}</span>
+                                          {video.videoType === "youtube" && (
+                                            <Youtube className="h-3 w-3 flex-shrink-0 text-red-600" />
+                                          )}
                                         </div>
-                                        <span className="text-xs text-muted-foreground">
+                                        <span className="text-xs text-muted-foreground flex-shrink-0 ml-2">
                                           {formatDuration(video.duration)}
                                         </span>
                                       </Button>
@@ -341,33 +373,75 @@ const MyCourses = () => {
             <div className="animate-in fade-in-0 slide-in-from-bottom-4 duration-500">
               <Card>
                 <CardContent className="p-0">
+                  {/* Video Type Badge */}
+                  {selectedVideo.videoType && (
+                    <div className="absolute top-4 left-4 z-10">
+                      <Badge 
+                        variant={selectedVideo.videoType === "youtube" ? "default" : "secondary"}
+                        className="backdrop-blur-sm"
+                      >
+                        {selectedVideo.videoType === "youtube" ? (
+                          <>
+                            <Youtube className="w-3 h-3 mr-1" />
+                            YouTube
+                          </>
+                        ) : (
+                          <>
+                            <Upload className="w-3 h-3 mr-1" />
+                            VdoCipher
+                          </>
+                        )}
+                      </Badge>
+                    </div>
+                  )}
+
                   <div className="aspect-video bg-black relative">
-                    {playbackLoading ? (
-                      <div className="flex flex-col justify-center items-center h-full text-white">
-                        <Loader2 className="h-12 w-12 animate-spin mb-3" />
-                        <span className="text-sm">ভিডিও লোড হচ্ছে...</span>
-                      </div>
-                    ) : playbackError ? (
-                      <div className="flex flex-col items-center justify-center h-full text-white p-4 text-center">
-                        <AlertCircle className="h-12 w-12 mb-4" />
-                        <p className="text-sm mb-4">ভিডিও লোড করতে ব্যর্থ হয়েছে</p>
-                        <Button onClick={retryLoading} variant="secondary" size="sm">
-                          <RotateCw className="h-4 w-4 mr-2" />
-                          আবার চেষ্টা করুন
-                        </Button>
-                      </div>
-                    ) : playbackInfo?.otp && playbackInfo?.playbackInfo ? (
-                      <iframe
-                        src={`https://player.vdocipher.com/v2/?otp=${playbackInfo.otp}&playbackInfo=${playbackInfo.playbackInfo}`}
-                        style={{ border: 0, width: "100%", height: "100%" }}
-                        allow="encrypted-media"
-                        allowFullScreen
-                      />
+                    {selectedVideo.videoType === "youtube" ? (
+                      // YouTube Video
+                      youtubeEmbedUrl ? (
+                        <iframe
+                          src={youtubeEmbedUrl}
+                          className="w-full h-full"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          allowFullScreen
+                          title={selectedVideo.title}
+                        />
+                      ) : (
+                        <div className="flex flex-col items-center justify-center h-full text-white">
+                          <AlertCircle className="h-12 w-12 mb-4" />
+                          <p className="text-sm">Invalid YouTube URL</p>
+                        </div>
+                      )
                     ) : (
-                      <div className="flex flex-col justify-center items-center h-full text-white">
-                        <Loader2 className="h-12 w-12 animate-spin mb-3" />
-                        <span className="text-sm">ভিডিও প্রস্তুত হচ্ছে...</span>
-                      </div>
+                      // VdoCipher Video
+                      playbackLoading ? (
+                        <div className="flex flex-col justify-center items-center h-full text-white">
+                          <Loader2 className="h-12 w-12 animate-spin mb-3" />
+                          <span className="text-sm">ভিডিও লোড হচ্ছে...</span>
+                        </div>
+                      ) : playbackError ? (
+                        <div className="flex flex-col items-center justify-center h-full text-white p-4 text-center">
+                          <AlertCircle className="h-12 w-12 mb-4" />
+                          <p className="text-sm mb-4">ভিডিও লোড করতে ব্যর্থ হয়েছে</p>
+                          <Button onClick={retryLoading} variant="secondary" size="sm">
+                            <RotateCcw className="h-4 w-4 mr-2" />
+                            আবার চেষ্টা করুন
+                          </Button>
+                        </div>
+                      ) : playbackInfo?.videoType === "vdocipher" && playbackInfo?.otp && playbackInfo?.playbackInfo ? (
+                        <iframe
+                          src={`https://player.vdocipher.com/v2/?otp=${playbackInfo.otp}&playbackInfo=${playbackInfo.playbackInfo}`}
+                          style={{ border: 0, width: "100%", height: "100%" }}
+                          allow="encrypted-media"
+                          allowFullScreen
+                          title={selectedVideo.title}
+                        />
+                      ) : (
+                        <div className="flex flex-col justify-center items-center h-full text-white">
+                          <Loader2 className="h-12 w-12 animate-spin mb-3" />
+                          <span className="text-sm">ভিডিও প্রস্তুত হচ্ছে...</span>
+                        </div>
+                      )
                     )}
                   </div>
 

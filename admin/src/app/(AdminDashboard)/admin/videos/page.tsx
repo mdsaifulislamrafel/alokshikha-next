@@ -13,7 +13,9 @@ import {
   Clock, 
   Calendar,
   Loader2,
-  RefreshCw
+  RefreshCw,
+  Youtube,
+  Upload
 } from "lucide-react";
 
 import toast from "react-hot-toast";
@@ -27,18 +29,9 @@ import {
 } from "@/redux/features/video/videoApi";
 import { useGetCategoriesQuery, useGetCategorySubcategoriesQuery } from "@/redux/features/category/categoryApi";
 
-interface VideoState {
-  [videoId: string]: {
-    loading?: boolean;
-    error?: string;
-    shouldLoad?: boolean;
-  };
-}
-
 export default function VideoManage() {
   const [selectedCategory, setSelectedCategory] = useState("");
   const [selectedSubcategory, setSelectedSubcategory] = useState("");
-  const [videoStates, setVideoStates] = useState<VideoState>({});
 
   const { data: categories = [], isLoading: categoriesLoading } = useGetCategoriesQuery();
   const { data: subcategories = [], isLoading: subcategoriesLoading } = useGetCategorySubcategoriesQuery(
@@ -57,56 +50,6 @@ export default function VideoManage() {
   });
 
   const [deleteVideo, { isLoading: deleteLoading }] = useDeleteVideoMutation();
-  const [triggerPlaybackInfo] = useLazyGetVideoPlaybackInfoQuery();
-
-  // Update video state helper
-  const updateVideoState = (videoId: string, updates: Partial<VideoState[string]>) => {
-    setVideoStates(prev => ({
-      ...prev,
-      [videoId]: {
-        ...prev[videoId],
-        ...updates
-      }
-    }));
-  };
-
-  // Load playback info for a video using RTK Query
-  const loadVideoPlaybackInfo = async (video: Video) => {
-    if (!video || !video._id) return;
-
-    updateVideoState(video._id, { loading: true, error: undefined, shouldLoad: true });
-
-    try {
-      const result = await triggerPlaybackInfo(video._id).unwrap();
-      
-      if (!result?.otp || !result?.playbackInfo) {
-        throw new Error("Video playback data not found");
-      }
-
-      updateVideoState(video._id, {
-        loading: false,
-        error: undefined
-      });
-    } catch (err: any) {
-      console.error("Video playback error:", err);
-      const errorMessage = err?.data?.message || err?.message || "Failed to load video";
-      updateVideoState(video._id, {
-        error: errorMessage,
-        loading: false
-      });
-    }
-  };
-
-  // Load all videos playback info when videos change
-  useEffect(() => {
-    if (videos && videos.length > 0) {
-      videos.forEach((video) => {
-        if (!videoStates[video._id]?.shouldLoad) {
-          loadVideoPlaybackInfo(video);
-        }
-      });
-    }
-  }, [videos]);
 
   // Handle video deletion
   const handleDelete = async (videoId: string) => {
@@ -120,11 +63,6 @@ export default function VideoManage() {
     } catch (error: any) {
       toast.error(error?.data?.message || "Failed to delete video");
     }
-  };
-
-  // Retry loading playback info
-  const retryLoading = (video: Video) => {
-    loadVideoPlaybackInfo(video);
   };
 
   // Format duration
@@ -150,9 +88,9 @@ export default function VideoManage() {
             window.location.href = "/admin/videos/upload";
           }}
         >
-            <Plus className="w-4 h-4" />
-            Upload New Video
-          </Button>
+          <Plus className="w-4 h-4" />
+          Upload New Video
+        </Button>
       </div>
 
       <Card className="mb-6">
@@ -256,9 +194,16 @@ export default function VideoManage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {videos.map((video) => {
-                return <VideoCard key={video._id} video={video} onDelete={handleDelete} deleteLoading={deleteLoading} />;
-              })}
+              {videos.map((video) => (
+                <VideoCard 
+                  key={video._id} 
+                  video={video} 
+                  onDelete={handleDelete} 
+                  deleteLoading={deleteLoading}
+                  formatDuration={formatDuration}
+                  formatDate={formatDate}
+                />
+              ))}
             </div>
           )}
         </CardContent>
@@ -267,15 +212,34 @@ export default function VideoManage() {
   );
 }
 
-// Separate VideoCard component for better performance
+// Extract YouTube video ID
+const extractYouTubeId = (url: string): string | null => {
+  if (!url) return null;
+  const patterns = [
+    /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([^&\n?#]+)/,
+    /^([a-zA-Z0-9_-]{11})$/
+  ];
+  
+  for (const pattern of patterns) {
+    const match = url.match(pattern);
+    if (match) return match[1];
+  }
+  return null;
+};
+
+// Separate VideoCard component
 function VideoCard({ 
   video, 
   onDelete, 
-  deleteLoading 
+  deleteLoading,
+  formatDuration,
+  formatDate
 }: { 
   video: Video; 
   onDelete: (id: string) => void; 
-  deleteLoading: boolean; 
+  deleteLoading: boolean;
+  formatDuration: (duration: number) => string;
+  formatDate: (dateString: string) => string;
 }) {
   const [shouldLoadPlayback, setShouldLoadPlayback] = useState(false);
   
@@ -286,28 +250,24 @@ function VideoCard({
     error: playbackErrorData,
     refetch: refetchPlayback
   } = useGetVideoPlaybackInfoQuery(video._id, {
-    skip: !shouldLoadPlayback
+    skip: !shouldLoadPlayback || video.videoType === "youtube"
   });
 
-  // Auto-load playback info when component mounts
+  // Auto-load playback info for VdoCipher videos
   useEffect(() => {
-    setShouldLoadPlayback(true);
-  }, []);
+    if (video.videoType === "vdocipher") {
+      setShouldLoadPlayback(true);
+    }
+  }, [video.videoType]);
 
   const retryLoading = () => {
     refetchPlayback();
   };
 
-  const formatDuration = (duration: number) => {
-    if (!duration) return "N/A";
-    const minutes = Math.floor(duration / 60);
-    const seconds = duration % 60;
-    return `${minutes}m ${seconds}s`;
-  };
-
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US');
-  };
+  // Get YouTube embed URL
+  const youtubeEmbedUrl = video.videoType === "youtube" && video.youtubeUrl 
+    ? `https://www.youtube.com/embed/${extractYouTubeId(video.youtubeUrl)}`
+    : null;
 
   return (
     <Card className="relative overflow-hidden">
@@ -323,39 +283,75 @@ function VideoCard({
         <Trash2 className="h-4 w-4" />
       </Button>
 
+      {/* Video Type Badge */}
+      <Badge 
+        className="absolute top-2 left-2 z-10"
+        variant={video.videoType === "youtube" ? "default" : "secondary"}
+      >
+        {video.videoType === "youtube" ? (
+          <>
+            <Youtube className="w-3 h-3 mr-1" />
+            YouTube
+          </>
+        ) : (
+          <>
+            <Upload className="w-3 h-3 mr-1" />
+            VdoCipher
+          </>
+        )}
+      </Badge>
+
       {/* Video Player/Preview */}
       <div className="aspect-video bg-black relative">
-        {playbackLoading ? (
-          <div className="flex justify-center items-center h-full">
-            <Loader2 className="h-8 w-8 animate-spin text-white" />
-          </div>
-        ) : playbackError ? (
-          <div className="flex flex-col items-center justify-center h-full bg-gray-800 text-white p-4 text-center">
-            <AlertTriangle className="h-6 w-6 mb-2" />
-            <p className="text-sm mb-2">
-              {(playbackErrorData as any)?.data?.message || "Failed to load video"}
-            </p>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={retryLoading}
-              className="text-xs"
-            >
-              <RotateCcw className="h-3 w-3 mr-1" />
-              Retry
-            </Button>
-          </div>
-        ) : playbackInfo ? (
-          <iframe
-            src={`https://player.vdocipher.com/v2/?otp=${playbackInfo.otp}&playbackInfo=${playbackInfo.playbackInfo}`}
-            style={{ border: 0, width: "100%", height: "100%" }}
-            allow="encrypted-media"
-            allowFullScreen
-          />
+        {video.videoType === "youtube" ? (
+          // YouTube video
+          youtubeEmbedUrl ? (
+            <iframe
+              src={youtubeEmbedUrl}
+              className="w-full h-full"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+            />
+          ) : (
+            <div className="flex flex-col items-center justify-center h-full bg-gray-800 text-white p-4 text-center">
+              <AlertTriangle className="h-6 w-6 mb-2" />
+              <p className="text-sm">Invalid YouTube URL</p>
+            </div>
+          )
         ) : (
-          <div className="flex justify-center items-center h-full">
-            <Loader2 className="h-8 w-8 animate-spin text-white" />
-          </div>
+          // VdoCipher video
+          playbackLoading ? (
+            <div className="flex justify-center items-center h-full">
+              <Loader2 className="h-8 w-8 animate-spin text-white" />
+            </div>
+          ) : playbackError ? (
+            <div className="flex flex-col items-center justify-center h-full bg-gray-800 text-white p-4 text-center">
+              <AlertTriangle className="h-6 w-6 mb-2" />
+              <p className="text-sm mb-2">
+                {(playbackErrorData as any)?.data?.message || "Failed to load video"}
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={retryLoading}
+                className="text-xs"
+              >
+                <RotateCcw className="h-3 w-3 mr-1" />
+                Retry
+              </Button>
+            </div>
+          ) : playbackInfo?.videoType === "vdocipher" ? (
+            <iframe
+              src={`https://player.vdocipher.com/v2/?otp=${playbackInfo.otp}&playbackInfo=${playbackInfo.playbackInfo}`}
+              style={{ border: 0, width: "100%", height: "100%" }}
+              allow="encrypted-media"
+              allowFullScreen
+            />
+          ) : (
+            <div className="flex justify-center items-center h-full">
+              <Loader2 className="h-8 w-8 animate-spin text-white" />
+            </div>
+          )
         )}
       </div>
 
@@ -386,14 +382,16 @@ function VideoCard({
         </div>
 
         {/* Status Badge */}
-        <div className="mt-2">
-          <Badge 
-            variant={playbackLoading ? "secondary" : playbackError ? "destructive" : "default"}
-            className="text-xs"
-          >
-            {playbackLoading ? "Loading..." : playbackError ? "Error" : "Ready"}
-          </Badge>
-        </div>
+        {video.videoType === "vdocipher" && (
+          <div className="mt-2">
+            <Badge 
+              variant={playbackLoading ? "secondary" : playbackError ? "destructive" : "default"}
+              className="text-xs"
+            >
+              {playbackLoading ? "Loading..." : playbackError ? "Error" : "Ready"}
+            </Badge>
+          </div>
+        )}
       </CardContent>
     </Card>
   );

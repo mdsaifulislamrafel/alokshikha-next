@@ -4,6 +4,7 @@ import { Providers } from "./provider";
 import { Toaster } from "react-hot-toast";
 import ReduxProvider from "@/provider/ReduxProvider";
 
+
 export const metadata: Metadata = {
   title: "Alok Shikha - Online Class",
   description:

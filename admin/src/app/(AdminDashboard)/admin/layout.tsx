@@ -20,6 +20,7 @@ import {
   ChevronDown,
   ChevronRight,
   Notebook,
+  FileQuestion,
 } from "lucide-react";
 import { Button } from "../../../components/ui/button";
 import { cn } from "../../../lib/utils";
@@ -81,6 +82,11 @@ const sidebarItems: SidebarItem[] = [
     ],
   },
   {
+    title: "Quiz",
+    href: "/admin/quiz",
+    icon: FileQuestion,
+  },
+  {
     title: "Manage All Products",
     icon: ShoppingCart,
     children: [
@@ -124,6 +130,11 @@ const sidebarItems: SidebarItem[] = [
   },
 
   {
+    title: "shipping Fee",
+    href: "/admin/shippingfee",
+    icon: ShoppingCart,
+  },
+  {
     title: "Contact",
     href: "/admin/contact",
     icon: MessageCircle,
@@ -140,7 +151,7 @@ const sidebarItems: SidebarItem[] = [
   },
   {
     title: "Home",
-    href: "https://alokshikha.com",
+    href: "https://mpcacademybd.com",
     icon: Home,
   },
 ];

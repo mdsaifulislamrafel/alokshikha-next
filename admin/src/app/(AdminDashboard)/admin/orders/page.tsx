@@ -55,12 +55,12 @@ export default function OrderManagementPage() {
 
   // Company information
   const companyInfo = {
-    name: "Alok Shikha",
-    logo: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQFQkvaytl_juw9TAsjTLeCGPQKIQtcbdE4uQ&s", // Replace with your actual logo path
-    address: "80,Siddheshwari Circular Road, Dhaka, Bangladesh",
-    phone: "+880 1733327171",
-    email: "alokshikha2023@gmail.com",
-    website: "https://alokshikha.com",
+    name: "MPC Academy",
+    logo: "/logo.webp", // Replace with your actual logo path
+    address: "Malibug,Dhaka",
+    phone: "+8801911334810",
+    email: "mpcacademybd@gmail.com",
+    website: "https://mpcacademybd.com",
   };
 
   // ⚙️ Handle status change
@@ -338,7 +338,7 @@ export default function OrderManagementPage() {
                 </div>
                 <div className="w-32 h-18 flex items-center justify-center rounded overflow-hidden">
                   <img
-                    src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQFQkvaytl_juw9TAsjTLeCGPQKIQtcbdE4uQ&s"
+                    src="/logo.webp"
                     alt="Company Logo"
                     className="w-18 h-18 object-cover rounded-full"
                   />

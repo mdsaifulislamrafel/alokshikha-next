@@ -18,7 +18,9 @@ import {
   BookOpen,
   Video as VideoIcon,
   ArrowLeft,
-  ChevronRight
+  ChevronRight,
+  Youtube,
+  Upload
 } from "lucide-react";
 import { useGetVideoPlaybackInfoQuery } from "@/redux/features/video/videoApi";
 import { useGetFiltersQuery } from "@/redux/features/filter/filterApi";
@@ -31,6 +33,21 @@ import { useAppSelector } from "@/redux/hooks";
 // ✅ Type guard to check if video is populated
 const isVideoObject = (video: string | Video): video is Video => {
   return typeof video === 'object' && video !== null && '_id' in video;
+};
+
+// ✅ Extract YouTube video ID from URL
+const extractYouTubeId = (url: string): string | null => {
+  if (!url) return null;
+  const patterns = [
+    /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([^&\n?#]+)/,
+    /^([a-zA-Z0-9_-]{11})$/
+  ];
+  
+  for (const pattern of patterns) {
+    const match = url.match(pattern);
+    if (match) return match[1];
+  }
+  return null;
 };
 
 export default function CourseDetails() {
@@ -95,14 +112,14 @@ export default function CourseDetails() {
     }
   }, [courseData]);
 
-  // Fetch video playback info for selected video
+  // Fetch video playback info for selected video (skip for YouTube videos)
   const { 
     data: playbackResponse, 
     isLoading: playbackLoading, 
     isError: playbackError,
     refetch: refetchPlayback
   } = useGetVideoPlaybackInfoQuery(selectedVideo?._id || "", {
-    skip: !selectedVideo?._id
+    skip: !selectedVideo?._id || selectedVideo?.videoType === "youtube"
   });
 
   // ✅ Extract playback info with proper typing
@@ -121,6 +138,11 @@ export default function CourseDetails() {
     
     return undefined;
   }, [playbackResponse]);
+
+  // ✅ Get YouTube embed URL
+  const youtubeEmbedUrl = selectedVideo?.videoType === "youtube" && selectedVideo?.youtubeUrl
+    ? `https://www.youtube.com/embed/${extractYouTubeId(selectedVideo.youtubeUrl)}`
+    : null;
 
   const formatDuration = (duration: number) => {
     if (!duration) return "0:00";
@@ -198,17 +220,17 @@ export default function CourseDetails() {
   };
 
   
-     const handleBuyClick = (
-  e: React.MouseEvent<HTMLAnchorElement, MouseEvent>,
-  pdfId: string,
-  price: number
-) => {
-  if (!user) {
-    e.preventDefault(); // stop Link navigation
-    const redirectUrl = `/payment?type=pdf&id=${pdfId}&price=${price}`;
-    router.push(`/auth/login?redirect=${encodeURIComponent(redirectUrl)}`);
-  }
-};
+  const handleBuyClick = (
+    e: React.MouseEvent<HTMLAnchorElement, MouseEvent>,
+    pdfId: string,
+    price: number
+  ) => {
+    if (!user) {
+      e.preventDefault(); // stop Link navigation
+      const redirectUrl = `/payment?type=pdf&id=${pdfId}&price=${price}`;
+      router.push(`/auth/login?redirect=${encodeURIComponent(redirectUrl)}`);
+    }
+  };
 
   if (filtersLoading) {
     return (
@@ -272,6 +294,22 @@ export default function CourseDetails() {
                       {hasSubcategories ? "কোনো ভিডিও নির্বাচন করুন" : "এই কোর্সে কোনো ভিডিও নেই"}
                     </p>
                   </div>
+                ) : selectedVideo.videoType === "youtube" ? (
+                  // ✅ YouTube Video Player
+                  youtubeEmbedUrl ? (
+                    <iframe
+                      src={youtubeEmbedUrl}
+                      className="w-full h-full"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                      title={selectedVideo.title}
+                    />
+                  ) : (
+                    <div className="flex flex-col items-center justify-center h-full text-white">
+                      <AlertTriangle className="h-12 w-12 mb-3" />
+                      <p>Invalid YouTube URL</p>
+                    </div>
+                  )
                 ) : playbackLoading ? (
                   <div className="flex justify-center items-center h-full">
                     <Loader2 className="h-12 w-12 animate-spin text-white" />
@@ -291,11 +329,13 @@ export default function CourseDetails() {
                     </Button>
                   </div>
                 ) : playbackInfo?.otp && playbackInfo?.playbackInfo ? (
+                  // ✅ VdoCipher Video Player
                   <iframe
                     src={`https://player.vdocipher.com/v2/?otp=${playbackInfo.otp}&playbackInfo=${playbackInfo.playbackInfo}`}
                     style={{ border: 0, width: "100%", height: "100%" }}
                     allow="encrypted-media"
                     allowFullScreen
+                    title={selectedVideo.title}
                   />
                 ) : (
                   <div className="flex flex-col items-center justify-center h-full text-white">
@@ -310,18 +350,14 @@ export default function CourseDetails() {
             {selectedVideo && (
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-2xl text-[#0E3166]">
-                    {selectedVideo.title}
-                  </CardTitle>
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-2xl text-[#0E3166]">
+                      {selectedVideo.title}
+                    </CardTitle>
+                  </div>
                 </CardHeader>
                 <CardContent>
                   <p className="text-gray-600 mb-4">{selectedVideo.description}</p>
-                  <div className="flex items-center gap-4 text-sm text-gray-500">
-                    <div className="flex items-center gap-1">
-                      <Clock className="h-4 w-4" />
-                      <span>{formatDuration(selectedVideo.duration)}</span>
-                    </div>
-                  </div>
                 </CardContent>
               </Card>
             )}
@@ -332,22 +368,103 @@ export default function CourseDetails() {
                 <CardTitle className="text-xl text-[#0E3166]">কোর্স সম্পর্কে</CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-gray-700 mb-4">{courseData.description}</p>
-                {courseData.searchTags && courseData.searchTags.length > 0 && (
-                  <div className="flex flex-wrap gap-2">
-                    {courseData.searchTags.map((tag: string, index: number) => (
-                      <Badge key={index} variant="secondary" className="bg-[#0E3166]/10 text-[#0E3166]">
-                        {tag}
-                      </Badge>
-                    ))}
-                  </div>
-                )}
+                <div className="space-y-4">
+                  <p className="text-gray-700 whitespace-pre-wrap leading-relaxed">
+                    {courseData.description}
+                  </p>
+                  
+                  {courseData.searchTags && courseData.searchTags.length > 0 && (
+                    <div className="pt-4 border-t">
+                      <h4 className="text-sm font-semibold text-gray-900 mb-3">ট্যাগসমূহ</h4>
+                      <div className="flex flex-wrap gap-2">
+                        {courseData.searchTags.map((tag: string, index: number) => (
+                          <Badge key={index} variant="secondary" className="bg-[#0E3166]/10 text-[#0E3166] hover:bg-[#0E3166]/20">
+                            {tag}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
               </CardContent>
             </Card>
 
-            {/* ✅ Related Courses Section */}
+            {/* ✅ Buy Course Card - Mobile Only (lg:hidden) */}
+            <Card className="lg:hidden bg-gradient-to-br from-[#0E3166] to-[#1a4d8f] text-white">
+              <CardContent className="p-6">
+                <img 
+                  src={courseData.image} 
+                  alt={courseData.name}
+                  className="w-full h-40 object-cover rounded-lg mb-4"
+                />
+                <h3 className="text-2xl font-bold mb-2">{courseData.name}</h3>
+                <div className="text-3xl font-bold mb-4">৳{courseData.price}</div>
+                
+                <div className="space-y-2 mb-4 text-sm">
+                  <div className="flex items-center gap-2">
+                    <VideoIcon className="h-4 w-4" />
+                    <span>{getTotalVideos()} টি ভিডিও</span>
+                  </div>
+                  
+                  <div className="flex items-center gap-2">
+                    <BookOpen className="h-4 w-4" />
+                    <span>{courseData.subcategories?.length || 0} টি অধ্যায়</span>
+                  </div>
+                </div>
+
+                <Link
+                  href={{
+                    pathname: "/payment",
+                    query: { type: "course", id: courseData?._id, price: courseData?.price },
+                  }}
+                  onClick={(e) => handleBuyClick(e, courseData?._id, Number(courseData?.price))}
+                  className="block w-full bg-yellow-500 hover:bg-yellow-600 text-white px-4 py-3 rounded-lg text-center font-semibold"
+                >
+                  এখনই কিনুন 
+                </Link>
+              </CardContent>
+            </Card>
+
+            {/* ✅ Related Courses Section - Mobile Only (lg:hidden) */}
             {relatedCourses.length > 0 && (
-              <Card>
+              <Card className="lg:hidden">
+                <CardHeader>
+                  <CardTitle className="text-xl text-[#0E3166]">সম্পর্কিত কোর্স</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {relatedCourses.map((course) => (
+                      <Link key={course._id} href={`/courseDetails/${course._id}`}>
+                        <Card className="overflow-hidden hover:shadow-lg transition-shadow cursor-pointer h-full">
+                          <img 
+                            src={course.image} 
+                            alt={course.name}
+                            className="w-full h-32 object-cover"
+                          />
+                          <CardContent className="p-3">
+                            <h4 className="font-semibold text-sm text-[#0E3166] mb-2 line-clamp-2">
+                              {course.name}
+                            </h4>
+                            <div className="flex items-center justify-between">
+                              <span className="text-lg font-bold text-[#0E3166]">
+                                ৳{course.price}
+                              </span>
+                              <Button size="sm" variant="outline">
+                                বিস্তারিত
+                              </Button>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      </Link>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* ✅ Related Courses Section - Desktop Only (hidden lg:block) - at the end */}
+            {relatedCourses.length > 0 && (
+              <Card className="hidden lg:block">
                 <CardHeader>
                   <CardTitle className="text-xl text-[#0E3166]">সম্পর্কিত কোর্স</CardTitle>
                 </CardHeader>
@@ -383,10 +500,10 @@ export default function CourseDetails() {
             )}
           </div>
 
-          {/* Sidebar - Course Content & Buy Button */}
+          {/* Sidebar - Course Content & Buy Button (Desktop Only) */}
           <div className="space-y-6">
-            {/* Buy Course Card */}
-            <Card className="bg-gradient-to-br from-[#0E3166] to-[#1a4d8f] text-white sticky top-4">
+            {/* Buy Course Card - Desktop Only (hidden lg:block) */}
+            <Card className="hidden lg:block bg-gradient-to-br from-[#0E3166] to-[#1a4d8f] text-white sticky top-4">
               <CardContent className="p-6">
                 <img 
                   src={courseData.image} 
@@ -401,26 +518,23 @@ export default function CourseDetails() {
                     <VideoIcon className="h-4 w-4" />
                     <span>{getTotalVideos()} টি ভিডিও</span>
                   </div>
-                  {/* <div className="flex items-center gap-2">
-                    <Clock className="h-4 w-4" />
-                    <span>{getTotalDuration()} মোট সময়</span>
-                  </div> */}
+                  
                   <div className="flex items-center gap-2">
                     <BookOpen className="h-4 w-4" />
                     <span>{courseData.subcategories?.length || 0} টি অধ্যায়</span>
                   </div>
                 </div>
 
-               <Link
-                      href={{
-                        pathname: "/payment",
-                        query: { type: "course", id: courseData?._id, price: courseData?.price },
-                      }}
-                      onClick={(e) => handleBuyClick(e, courseData?._id, Number(courseData?.price))}
-                      className="bg-yellow-500 hover:bg-yellow-600 text-white px-2 py-1 rounded-lg"
-                    >
-                      এখনই কিনুন 
-                    </Link>
+                <Link
+                  href={{
+                    pathname: "/payment",
+                    query: { type: "course", id: courseData?._id, price: courseData?.price },
+                  }}
+                  onClick={(e) => handleBuyClick(e, courseData?._id, Number(courseData?.price))}
+                  className="block w-full bg-yellow-500 hover:bg-yellow-600 text-white px-4 py-3 rounded-lg text-center font-semibold"
+                >
+                  এখনই কিনুন 
+                </Link>
               </CardContent>
             </Card>
 
@@ -487,7 +601,7 @@ export default function CourseDetails() {
                                     <p className="font-medium text-sm mb-1">
                                       {firstVideoObject.title}
                                     </p>
-                                    <div className="flex items-center gap-2 text-xs">
+                                    <div className="flex items-center gap-2 text-xs flex-wrap">
                                       <Clock className="h-3 w-3" />
                                       <span>{formatDuration(firstVideoObject.duration)}</span>
                                       <Badge variant="secondary" className="text-xs bg-green-100 text-green-700">

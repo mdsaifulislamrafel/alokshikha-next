@@ -2,8 +2,6 @@ import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react"
 import type { BaseQueryFn, FetchArgs, FetchBaseQueryError } from "@reduxjs/toolkit/query"
 import { RootState } from "../store"
 import { logout, setUser } from "../features/auth/authSlice"
-import { cookies } from "next/headers"
-
 
 const baseQuery = fetchBaseQuery({
   baseUrl: process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5006/api",
@@ -60,15 +58,15 @@ const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQue
         }
       } else {
         console.error("Refresh token failed (invalid data). Logging out.")
-          // ✅ Call logout API mutation
-  await baseQuery(
-  {
-    url: "/auth/logout",
-    method: "POST",
-  },
-  api,
-  extraOptions
-)
+        // ✅ Call logout API mutation
+        await baseQuery(
+          {
+            url: "/auth/logout",
+            method: "POST",
+          },
+          api,
+          extraOptions
+        )
         api.dispatch(logout())
         if (typeof window !== "undefined") {
           window.location.href = "/"
@@ -78,13 +76,13 @@ const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQue
       // Refresh token itself is expired or invalid
       console.error("Refresh token error or expired. Logging out.")
       await baseQuery(
-  {
-    url: "/auth/logout",
-    method: "POST",
-  },
-  api,
-  extraOptions
-)
+        {
+          url: "/auth/logout",
+          method: "POST",
+        },
+        api,
+        extraOptions
+      )
       api.dispatch(logout())
       if (typeof window !== "undefined") {
         window.location.href = "/"

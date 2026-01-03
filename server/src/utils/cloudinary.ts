@@ -68,7 +68,12 @@ export const bannerStorage = new CloudinaryStorage({
   params: {
     folder: "education-banner",
     allowed_formats: ["jpg", "jpeg", "png", "webp"],
-    transformation: [{ width: 500, height: 500, crop: "limit" }],
+    transformation: [{ 
+      width: 1920, 
+      height: 1080, 
+      crop: "limit",
+      quality: "auto:best"
+    }],
     public_id: (req: Request, file: Express.Multer.File) => {
       const timestamp = Date.now()
       const originalName = file.originalname.split(".")[0]

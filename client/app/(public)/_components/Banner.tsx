@@ -19,14 +19,10 @@ export default function Banner() {
       {banners?.length > 0 ? (
         <div className="overflow-hidden w-[90%] sm:w-[600px] md:w-[700px] lg:w-[1100px] rounded-sm relative">
           {/* Navigation Buttons */}
-          <button
-            className="swiper-button-prev absolute left-2 top-1/2 -translate-y-1/2 z-10 bg-black/50 hover:bg-black/70 text-white p-2 rounded-full transition"
-          >
+          <button className="swiper-button-prev absolute left-2 top-1/2 -translate-y-1/2 z-10 bg-black/50 hover:bg-black/70 text-white p-2 rounded-full transition">
             <ChevronLeft size={20} className="text-white" />
           </button>
-          <button
-            className="swiper-button-next absolute right-2 top-1/2 -translate-y-1/2 z-10 bg-black/50 hover:bg-black/60 text-white p-2 rounded-full transition"
-          >
+          <button className="swiper-button-next absolute right-2 top-1/2 -translate-y-1/2 z-10 bg-black/50 hover:bg-black/60 text-white p-2 rounded-full transition">
             <ChevronRight size={20} className="text-white" />
           </button>
 
@@ -53,9 +49,9 @@ export default function Banner() {
               <SwiperSlide key={idx}>
                 <div className="relative w-full h-full">
                   {/* লিংক আনকমেন্ট করুন এবং ডেটা ভ্যালিডেশন যোগ করুন */}
-                  <Link 
+                  <Link
                     href={
-                      banner?.bannerCategory?._id 
+                      banner?.bannerCategory?._id
                         ? `/courseDetails/${banner.bannerCategory._id}`
                         : "#" // ফallback হিসেবে hash ব্যবহার
                     }
@@ -64,6 +60,10 @@ export default function Banner() {
                     <Image
                       src={banner.bannerImage}
                       alt={`Banner ${idx + 1}`}
+                      quality={100}
+                      sizes="(max-width: 640px) 100vw,
+       (max-width: 1024px) 90vw,
+       1100px"
                       fill
                       className="object-cover transition-opacity duration-700 ease-in-out cursor-pointer"
                       priority={idx === 0}

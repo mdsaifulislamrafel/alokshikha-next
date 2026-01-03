@@ -45,7 +45,6 @@ export default function CreateQuizDialog({
   onOpenChange,
 }: CreateQuizDialogProps) {
   const {data: categories, isLoading: categoriesLoading} = useGetCategoriesQuery();
-  console.log(categories);
   const [createQuiz, { isLoading }] = useCreateQuizMutation();
 
   const form = useForm<QuizFormData>({

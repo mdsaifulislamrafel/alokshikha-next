@@ -55,12 +55,12 @@ export default function OrderManagementPage() {
 
   // Company information
   const companyInfo = {
-    name: "MPC Academy",
+    name: "Alok Shikha",
     logo: "/logo.webp", // Replace with your actual logo path
-    address: "Malibug,Dhaka",
-    phone: "+8801911334810",
-    email: "mpcacademybd@gmail.com",
-    website: "https://mpcacademybd.com",
+    address: "80,Siddheshwari Circular Road, Dhaka, Bangladesh",
+    phone: "+8801819271307",
+    email: "alokshikha2023@gmail.com",
+    website: "https://alokshikha.com",
   };
 
   // ⚙️ Handle status change

@@ -44,7 +44,7 @@ const Footer = () => {
           <h3 className="font-semibold mb-4">Contact</h3>
           <p className="flex items-center space-x-2 mb-2">
             <Phone className="w-5 h-5 text-yellow-400" />
-            <span>01733327171</span>
+            <span>01819271307</span>
           </p>
           <p className="flex items-center space-x-2 mb-2">
             <Mail className="w-5 h-5 text-yellow-400" />

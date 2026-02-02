@@ -19,6 +19,7 @@ import {
   Upload
 } from "lucide-react";
 import { getCurrentUser } from "@/redux/features/auth/auth";
+import { useGetCurrentUserQuery } from "@/redux/features/auth/authApi";
 import toast from "react-hot-toast";
 import { Video as VideoType } from "@/redux/features/video/video.types";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -30,8 +31,14 @@ import {
 import { useGetCategoriesQuery, useGetCategorySubcategoriesQuery } from "@/redux/features/category/categoryApi";
 
 export default function VideoManage() {
+  // Get current instructor user from API
+  const { data: userData, isLoading: userLoading } = useGetCurrentUserQuery();
   const user = getCurrentUser();
-  const assignedCategories = user?.assignedCategories || [];
+  
+  // Get assigned categories from API response or fallback to localStorage
+  const assignedCategories = userData?.data?.assignedCategories || user?.assignedCategories || [];
+
+  console.log('VideoManage - User Data:', { userData, user, assignedCategories });
   
   const [selectedCategory, setSelectedCategory] = useState("");
   const [selectedSubcategory, setSelectedSubcategory] = useState("");
@@ -48,6 +55,8 @@ export default function VideoManage() {
     { skip: !selectedCategory }
   );
 
+  console.log({categories, subcategories, selectedCategory, selectedSubcategory});
+
   const { 
     data: videos = [], 
     isLoading: videosLoading, 
@@ -60,6 +69,13 @@ export default function VideoManage() {
 
   const [deleteVideo, { isLoading: deleteLoading }] = useDeleteVideoMutation();
 
+  // Reset subcategory when category changes
+  useEffect(() => {
+    if (selectedCategory) {
+      setSelectedSubcategory("");
+    }
+  }, [selectedCategory]);
+
   // Handle video deletion
   const handleDelete = async (videoId: string) => {
     if (!confirm("Are you sure you want to delete this video?")) {
@@ -69,6 +85,7 @@ export default function VideoManage() {
     try {
       await deleteVideo(videoId).unwrap();
       toast.success("Video deleted successfully!");
+      refetchVideos();
     } catch (error: any) {
       toast.error(error?.data?.message || "Failed to delete video");
     }
@@ -86,6 +103,18 @@ export default function VideoManage() {
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-US');
   };
+
+  // Show loading while fetching user data
+  if (userLoading) {
+    return (
+      <div className="container mx-auto p-4 max-w-6xl">
+        <div className="flex justify-center items-center h-64">
+          <Loader2 className="h-8 w-8 animate-spin" />
+          <span className="ml-2">Loading...</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="container mx-auto p-4 max-w-6xl">
@@ -113,10 +142,10 @@ export default function VideoManage() {
                 <div>
                   <label className="block text-sm font-medium mb-2">Category</label>
                   <Select 
-                    value={selectedCategory} 
+                    value={selectedCategory || ""} 
                     onValueChange={(value) => {
                       setSelectedCategory(value);
-                      setSelectedSubcategory("");
+                      setSelectedSubcategory(""); // Reset subcategory when category changes
                     }}
                     disabled={categoriesLoading || assignedCategories.length === 0}
                   >
@@ -124,11 +153,17 @@ export default function VideoManage() {
                       <SelectValue placeholder="Select category" />
                     </SelectTrigger>
                     <SelectContent>
-                      {filteredCategories.map((category: any) => (
-                        <SelectItem key={category._id} value={category._id}>
-                          {category.name}
+                      {filteredCategories && filteredCategories.length > 0 ? (
+                        filteredCategories.map((category: any) => (
+                          <SelectItem key={category._id} value={category._id}>
+                            {category.name}
+                          </SelectItem>
+                        ))
+                      ) : (
+                        <SelectItem value="no-category" disabled>
+                          No categories available
                         </SelectItem>
-                      ))}
+                      )}
                     </SelectContent>
                   </Select>
                   {assignedCategories.length === 0 && (
@@ -141,19 +176,27 @@ export default function VideoManage() {
                 <div>
                   <label className="block text-sm font-medium mb-2">Subcategory</label>
                   <Select 
-                    value={selectedSubcategory} 
-                    onValueChange={setSelectedSubcategory}
+                    value={selectedSubcategory || ""} 
+                    onValueChange={(value) => {
+                      setSelectedSubcategory(value);
+                    }}
                     disabled={!selectedCategory || subcategoriesLoading}
                   >
                     <SelectTrigger>
                       <SelectValue placeholder="Select subcategory" />
                     </SelectTrigger>
                     <SelectContent>
-                      {subcategories.map((subcategory: any) => (
-                        <SelectItem key={subcategory._id} value={subcategory._id}>
-                          {subcategory.name}
+                      {subcategories && subcategories.length > 0 ? (
+                        subcategories.map((subcategory: any) => (
+                          <SelectItem key={subcategory._id} value={subcategory._id}>
+                            {subcategory.name}
+                          </SelectItem>
+                        ))
+                      ) : (
+                        <SelectItem value="no-subcategory" disabled>
+                          {subcategoriesLoading ? "Loading..." : "No subcategories available"}
                         </SelectItem>
-                      ))}
+                      )}
                     </SelectContent>
                   </Select>
                   {selectedCategory && subcategories.length === 0 && !subcategoriesLoading && (

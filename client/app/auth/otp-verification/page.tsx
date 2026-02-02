@@ -90,7 +90,7 @@ const OtpVerificationRegister = () => {
           </h2>
           <p className="text-center text-muted-foreground mb-6">
             Enter the 4-digit code sent to{" "}
-            <span className="font-medium">Email/Phone</span>
+            <span className="font-medium">Phone</span>
           </p>
 
           <div className="flex justify-center gap-4 mb-6">

@@ -42,7 +42,7 @@ const ForgotPassword: React.FC = () => {
       searchParams.set("id", id);
       searchParams.set("path", "forgot-password");
       toast.success(
-        res.data.message || "An otp has been sent to your email/phone"
+        res.data.message || "An otp has been sent to your phone"
       );
       router.push(`/auth/otp-verification?${searchParams.toString()}`);
     } catch (err: any) {
@@ -56,7 +56,7 @@ const ForgotPassword: React.FC = () => {
         <Card className="p-8">
           <div className="text-center">
             <p className="mt-2 text-sm text-gray-600">
-              Enter Email or Phone
+              Enter Phone Number to receive a password reset OTP
             </p>
           </div>
 
@@ -72,7 +72,7 @@ const ForgotPassword: React.FC = () => {
           <form className="mt-8 space-y-6" onSubmit={handleSubmit(onSubmit)}>
             <div className="space-y-4">
               <div>
-                <Label htmlFor="identifier">Email or Phone</Label>
+                <Label htmlFor="identifier">Phone</Label>
                 <div className="mt-1 relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                     <Mail className="h-5 w-5 text-gray-400" />
@@ -81,7 +81,7 @@ const ForgotPassword: React.FC = () => {
                     {...register("identifier")}
                     type="text"
                     className="pl-10"
-                    placeholder="Enter your email or phone"
+                    placeholder="Enter your phone"
                   />
                 </div>
                 {errors.identifier && (

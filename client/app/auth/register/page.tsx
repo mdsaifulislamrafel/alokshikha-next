@@ -57,7 +57,7 @@ type EmailFormData = z.infer<typeof emailRegisterSchema>;
 type PhoneFormData = z.infer<typeof phoneRegisterSchema>;
 
 const Register: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<"email" | "phone">("email");
+  const [activeTab, setActiveTab] = useState<"email" | "phone">("phone");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const router = useRouter();
@@ -94,7 +94,7 @@ const Register: React.FC = () => {
       const searchParams = new URLSearchParams();
       searchParams.set("id", id);
       toast.success(
-        result.data.message || "An otp has been sent to your email/phone"
+        result.data.message || "An otp has been sent to your email/phone",
       );
       router.push(`/auth/otp-verification?${searchParams.toString()}`);
     } catch (err: any) {
@@ -114,7 +114,7 @@ const Register: React.FC = () => {
               <h2 className="text-3xl font-bold text-gray-900">
                 Create Account
               </h2>
-              <p className="text-sm text-gray-600">Sign up to get started</p>
+              <p className="text-sm text-gray-600">Sign Up to get started</p>
             </div>
 
             {error && (
@@ -129,18 +129,18 @@ const Register: React.FC = () => {
             <Tabs
               value={activeTab}
               onValueChange={(val) => {
-                if (val === "email" || val === "phone") {
+                if (val === "phone" || val === "email") {
                   setActiveTab(val);
                 }
               }}
             >
-              <TabsList className="grid grid-cols-2 mx-auto">
-                <TabsTrigger value="email" className="cursor-pointer">
-                  Signup with Email
-                </TabsTrigger>
+              <TabsList className="grid grid-cols-2 mx-auto hidden">
                 <TabsTrigger value="phone" className="cursor-pointer">
-                  Signup with Phone
+                  SignUp with Phone
                 </TabsTrigger>
+                {/* <TabsTrigger value="email" className="cursor-pointer">
+                  Signup with Email
+                </TabsTrigger> */}
               </TabsList>
 
               {/* --- Email Signup Form --- */}

@@ -16,6 +16,7 @@ import { Upload, Video, AlertCircle, CheckCircle, Loader2, Youtube } from "lucid
 import { useGetSubcategoriesQuery } from "@/redux/features/subcategory/subcategoryApi";
 import { useCreateVideoMutation } from "@/redux/features/video/videoApi";
 import { getCurrentUser } from "@/redux/features/auth/auth";
+import { useGetCurrentUserQuery } from "@/redux/features/auth/authApi";
 import toast from "react-hot-toast";
 
 const videoSchema = z.object({
@@ -68,9 +69,14 @@ export default function InstructorVideoUpload() {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
-  // Get current instructor user
+  // Get current instructor user from API
+  const { data: userData, isLoading: userLoading } = useGetCurrentUserQuery();
   const user = getCurrentUser();
-  const assignedCategories = user?.assignedCategories || [];
+  
+  // Get assigned categories from API response or fallback to localStorage
+  const assignedCategories = userData?.data?.assignedCategories || user?.assignedCategories || [];
+
+  console.log('InstructorVideoUpload - User Data:', { userData, user, assignedCategories });
 
   // Get all subcategories
   const { data: allSubcategories = [], isLoading: subcategoriesLoading } = useGetSubcategoriesQuery();
@@ -85,7 +91,6 @@ export default function InstructorVideoUpload() {
   }, [selectedCategory, allSubcategories]);
 
   const [createVideo, { isLoading, error }] = useCreateVideoMutation();
-
   const {
     register,
     handleSubmit,
@@ -114,8 +119,10 @@ export default function InstructorVideoUpload() {
 
   // Handle category change
   useEffect(() => {
-    setSelectedCategory(watchCategory);
-    setValue("subcategory", "");
+    if (watchCategory) {
+      setSelectedCategory(watchCategory);
+      setValue("subcategory", "");
+    }
   }, [watchCategory, setValue]);
 
   // Generate video preview for VdoCipher uploads
@@ -206,6 +213,18 @@ export default function InstructorVideoUpload() {
     handleSubmit(onSubmit)();
   };
 
+  // Show loading while fetching user data
+  if (userLoading) {
+    return (
+      <div className="container mx-auto p-4 max-w-6xl">
+        <div className="flex justify-center items-center h-64">
+          <Loader2 className="h-8 w-8 animate-spin" />
+          <span className="ml-2">Loading...</span>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="container mx-auto p-4 max-w-6xl">
       <h1 className="text-2xl font-bold mb-6">Upload New Video</h1>
@@ -228,7 +247,7 @@ export default function InstructorVideoUpload() {
               <CardDescription>Fill in all information to upload a new video</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="space-y-4">
+              <form onSubmit={handleFormSubmit} className="space-y-4">
                 <div>
                   <Label htmlFor="category">Category *</Label>
                   <Controller
@@ -236,19 +255,28 @@ export default function InstructorVideoUpload() {
                     control={control}
                     render={({ field }) => (
                       <Select 
-                        onValueChange={field.onChange} 
-                        value={field.value}
+                        onValueChange={(value) => {
+                          field.onChange(value);
+                          setValue("subcategory", ""); // Reset subcategory when category changes
+                        }} 
+                        value={field.value || ""}
                         disabled={assignedCategories.length === 0}
                       >
                         <SelectTrigger className={errors.category ? "border-red-500" : ""}>
                           <SelectValue placeholder="Select category" />
                         </SelectTrigger>
                         <SelectContent>
-                          {assignedCategories.map((category: any) => (
-                            <SelectItem key={category._id} value={category._id}>
-                              {category.name}
+                          {assignedCategories && assignedCategories.length > 0 ? (
+                            assignedCategories.map((category: any) => (
+                              <SelectItem key={category._id} value={category._id}>
+                                {category.name}
+                              </SelectItem>
+                            ))
+                          ) : (
+                            <SelectItem value="no-category" disabled>
+                              No categories available
                             </SelectItem>
-                          ))}
+                          )}
                         </SelectContent>
                       </Select>
                     )}
@@ -265,19 +293,27 @@ export default function InstructorVideoUpload() {
                     control={control}
                     render={({ field }) => (
                       <Select 
-                        onValueChange={field.onChange} 
-                        value={field.value} 
+                        onValueChange={(value) => {
+                          field.onChange(value);
+                        }} 
+                        value={field.value || ""} 
                         disabled={!selectedCategory || subcategoriesLoading}
                       >
                         <SelectTrigger className={errors.subcategory ? "border-red-500" : ""}>
                           <SelectValue placeholder="Select subcategory" />
                         </SelectTrigger>
                         <SelectContent>
-                          {filteredSubcategories.map((subcategory: any) => (
-                            <SelectItem key={subcategory._id} value={subcategory._id}>
-                              {subcategory.name}
+                          {filteredSubcategories && filteredSubcategories.length > 0 ? (
+                            filteredSubcategories.map((subcategory: any) => (
+                              <SelectItem key={subcategory._id} value={subcategory._id}>
+                                {subcategory.name}
+                              </SelectItem>
+                            ))
+                          ) : (
+                            <SelectItem value="no-subcategory" disabled>
+                              {subcategoriesLoading ? "Loading..." : "No subcategories available"}
                             </SelectItem>
-                          ))}
+                          )}
                         </SelectContent>
                       </Select>
                     )}
@@ -320,8 +356,10 @@ export default function InstructorVideoUpload() {
                     control={control}
                     render={({ field }) => (
                       <RadioGroup
-                        onValueChange={field.onChange}
-                        value={field.value}
+                        onValueChange={(value) => {
+                          field.onChange(value);
+                        }}
+                        value={field.value || "youtube"}
                         className="flex flex-col space-y-2 mt-2"
                       >
                         <div className="flex items-center space-x-2">
@@ -398,7 +436,7 @@ export default function InstructorVideoUpload() {
                 )}
 
                 <Button 
-                  onClick={handleFormSubmit}
+                  type="submit"
                   className="w-full" 
                   disabled={isLoading || assignedCategories.length === 0}
                 >
@@ -418,7 +456,7 @@ export default function InstructorVideoUpload() {
                     </>
                   )}
                 </Button>
-              </div>
+              </form>
             </CardContent>
           </Card>
         </div>

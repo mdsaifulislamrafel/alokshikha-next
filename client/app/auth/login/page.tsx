@@ -104,7 +104,7 @@ const Login: React.FC = () => {
             <form className="mt-8 space-y-6" onSubmit={handleSubmit(onSubmit)}>
               <div className="space-y-4">
                 <div>
-                  <Label htmlFor="identifier">Email or Phone</Label>
+                  <Label htmlFor="identifier">Phone</Label>
                   <div className="mt-1 relative">
                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                       <Mail className="h-5 w-5 text-gray-400" />
@@ -113,7 +113,7 @@ const Login: React.FC = () => {
                       {...register("identifier")}
                       type="text"
                       className="pl-10"
-                      placeholder="Enter your email or phone"
+                      placeholder="Enter your phone"
                     />
                   </div>
                   {errors.identifier && (
@@ -190,7 +190,7 @@ const Login: React.FC = () => {
                     href="/auth/register"
                     className="font-medium text-indigo-600 hover:text-indigo-500"
                   >
-                    Sign up
+                    Sign Up
                   </Link>
                 </p>
               </div>

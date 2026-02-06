@@ -75,12 +75,12 @@ const videoSchema = z
   .refine(
     (data) => {
       if (data.videoType === "vdocipher" && data.video?.[0]) {
-        return data.video[0].size <= 500 * 1024 * 1024;
+        return data.video[0].size <= 900 * 1024 * 1024;
       }
       return true;
     },
     {
-      message: "File size cannot exceed 500MB",
+      message: "File size cannot exceed 900MB",
       path: ["video"],
     }
   )

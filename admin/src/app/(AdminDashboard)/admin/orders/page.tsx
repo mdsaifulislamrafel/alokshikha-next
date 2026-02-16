@@ -35,7 +35,7 @@ import Image from "next/image";
 
 export default function OrderManagementPage() {
   const [selectedTab, setSelectedTab] = useState<"course" | "pdf" | "book">(
-    "course"
+    "course",
   );
   const [page, setPage] = useState(1);
   const [selectedOrder, setSelectedOrder] = useState<any>(null);
@@ -99,7 +99,7 @@ export default function OrderManagementPage() {
 
   // 🚫 Final statuses (disable select)
   const isFinalStatus = (status: string) =>
-    ["approved", "delivered", "rejected", "cancelled"].includes(status);
+    ["", "delivered", "", "cancelled"].includes(status);
 
   // 🧾 Get formatted address
   const getFormattedAddress = (order: any) => {
@@ -175,11 +175,11 @@ export default function OrderManagementPage() {
               <div class="footer">
                 <p>Thank you for your business!</p>
                 <p>For any queries, please contact: ${companyInfo.phone} | ${
-          companyInfo.email
-        }</p>
+                  companyInfo.email
+                }</p>
                 <p>&copy; ${new Date().getFullYear()} ${
-          companyInfo.name
-        }. All rights reserved.</p>
+                  companyInfo.name
+                }. All rights reserved.</p>
               </div>
 
               <div class="no-print" style="margin-top: 20px; text-align: center;">
@@ -229,6 +229,7 @@ export default function OrderManagementPage() {
                     <TableHead>Amount</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Method</TableHead>
+                    <TableHead>Transaction ID</TableHead>
                     <TableHead>Payment Number</TableHead>
                     <TableHead>Date</TableHead>
                     {selectedTab === "book" && (
@@ -270,7 +271,7 @@ export default function OrderManagementPage() {
                                 >
                                   {statusOption}
                                 </SelectItem>
-                              )
+                              ),
                             )}
                           </SelectContent>
                         </Select>
@@ -278,6 +279,9 @@ export default function OrderManagementPage() {
 
                       <TableCell className="capitalize">
                         {order.paymentMethod}
+                      </TableCell>
+                      <TableCell className="capitalize">
+                        {order.transactionId || "N/A"}
                       </TableCell>
                       <TableCell>
                         {order.paymentMethod === "bank"

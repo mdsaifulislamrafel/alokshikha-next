@@ -113,8 +113,8 @@ const paymentMethods = [
     instructions: `
 bKash পেমেন্ট করার নিয়ম:
 1. *247# ডায়াল করুন
-2. "Payment" অপশন সিলেক্ট করুন
-3. মার্চেন্ট নাম্বার: 01712345678
+2. Send Money অপশন সিলেক্ট করুন
+3. নাম্বার: 01819271307
 4. রেফারেন্স হিসেবে আপনার নাম লিখুন
 5. পেমেন্ট শেষে ট্রানজেকশন আইডি দিন।
 `,
@@ -131,44 +131,44 @@ bKash পেমেন্ট করার নিয়ম:
 Nagad পেমেন্ট করার নিয়ম:
 1. *167# ডায়াল করুন
 2. "Send Money" অপশন সিলেক্ট করুন
-3. নাম্বার: 01712345678
+3. নাম্বার: 01819271307
 4. রেফারেন্স হিসেবে আপনার নাম লিখুন
 5. পেমেন্ট শেষে ট্রানজেকশন আইডি দিন।
 `,
   },
-  {
-    id: "rocket",
-    name: "রকেট (Rocket)",
-    icon: "🚀",
-    color: "bg-purple-500",
-    lightColor: "bg-purple-50",
-    borderColor: "border-purple-400",
-    darkBorderColor: "dark:border-purple-800",
-    instructions: `
-Rocket পেমেন্ট করার নিয়ম:
-1. *322# ডায়াল করুন
-2. "Payment" অপশন সিলেক্ট করুন
-3. মার্চেন্ট নাম্বার: 01712345678
-4. রেফারেন্স হিসেবে আপনার নাম লিখুন
-5. পেমেন্ট শেষে ট্রানজেকশন আইডি দিন।
-`,
-  },
-  {
-    id: "bank",
-    name: "ব্যাংক ট্রান্সফার (Bank)",
-    icon: "🏦",
-    color: "bg-blue-500",
-    lightColor: "bg-blue-50",
-    borderColor: "border-blue-400",
-    darkBorderColor: "dark:border-blue-800",
-    instructions: `
-ব্যাংক ট্রান্সফার করার নিয়ম:
-1. ব্যাংক: Dutch-Bangla Bank Limited (DBBL)
-2. একাউন্ট নাম: Tech Solutions Ltd
-3. একাউন্ট নাম্বার: 1234567890123
-4. পেমেন্ট সম্পন্ন হলে রেফারেন্স নাম্বার দিন।
-`,
-  },
+  //   {
+  //     id: "rocket",
+  //     name: "রকেট (Rocket)",
+  //     icon: "🚀",
+  //     color: "bg-purple-500",
+  //     lightColor: "bg-purple-50",
+  //     borderColor: "border-purple-400",
+  //     darkBorderColor: "dark:border-purple-800",
+  //     instructions: `
+  // Rocket পেমেন্ট করার নিয়ম:
+  // 1. *322# ডায়াল করুন
+  // 2. "Payment" অপশন সিলেক্ট করুন
+  // 3. মার্চেন্ট নাম্বার: 01712345678
+  // 4. রেফারেন্স হিসেবে আপনার নাম লিখুন
+  // 5. পেমেন্ট শেষে ট্রানজেকশন আইডি দিন।
+  // `,
+  //   },
+  //   {
+  //     id: "bank",
+  //     name: "ব্যাংক ট্রান্সফার (Bank)",
+  //     icon: "🏦",
+  //     color: "bg-blue-500",
+  //     lightColor: "bg-blue-50",
+  //     borderColor: "border-blue-400",
+  //     darkBorderColor: "dark:border-blue-800",
+  //     instructions: `
+  // ব্যাংক ট্রান্সফার করার নিয়ম:
+  // 1. ব্যাংক: Dutch-Bangla Bank Limited (DBBL)
+  // 2. একাউন্ট নাম: Tech Solutions Ltd
+  // 3. একাউন্ট নাম্বার: 1234567890123
+  // 4. পেমেন্ট সম্পন্ন হলে রেফারেন্স নাম্বার দিন।
+  // `,
+  //   },
 ];
 
 export default function Payment() {
@@ -199,7 +199,7 @@ export default function Payment() {
 
   const schema = useMemo(
     () => getPaymentFormSchema(type, paymentMethod),
-    [type, paymentMethod]
+    [type, paymentMethod],
   );
   const {
     register,
@@ -224,14 +224,14 @@ export default function Payment() {
       };
 
       if (paymentMethod !== "cash") {
-  if (paymentMethod === "bank") {
-    payload.bankAccountNumber = data.bankAccountNumber;
-  } else {
-    payload.paymentNumber = data.paymentNumber;
-  }
+        if (paymentMethod === "bank") {
+          payload.bankAccountNumber = data.bankAccountNumber;
+        } else {
+          payload.paymentNumber = data.paymentNumber;
+        }
 
-  if (data.transactionId) payload.transactionId = data.transactionId;
-}
+        if (data.transactionId) payload.transactionId = data.transactionId;
+      }
 
       if (type === "book") {
         payload.shippingInfo = {
@@ -254,10 +254,7 @@ export default function Payment() {
 
   const currentMethod = paymentMethods.find((m) => m.id === paymentMethod);
 
-  if (loadingFee)
-    return (
-      <LoadingState />
-    );
+  if (loadingFee) return <LoadingState />;
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 py-10 px-4">
@@ -273,7 +270,7 @@ export default function Payment() {
               পেমেন্ট নিশ্চিত করার নাম্বার :
             </span>
             <span className="text-xl font-bold text-amber-900 dark:text-amber-200 mt-1">
-              01712-345678
+              01819271307
             </span>
 
             <span className="font-bold my-2 text-cyan-400 text-md">
@@ -309,19 +306,22 @@ export default function Payment() {
               <span className="text-sm mt-1">{m.name}</span>
             </button>
           ))}
-         {
-           type === "book" && ( <button
+          {type === "book" && (
+            <button
               onClick={() => setPaymentMethod("cash")}
               type="button"
               className={`flex flex-col items-center justify-center border rounded-lg p-3 transition-all duration-200 ${
                 paymentMethod === "cash"
                   ? `bg-blue-500 text-white scale-105`
                   : `bg-blue-50 border-blue-400 dark:border-blue-800`
-              }`}>
-              <span className="text-2xl"><HandCoins size={36} /></span>
+              }`}
+            >
+              <span className="text-2xl">
+                <HandCoins size={36} />
+              </span>
               <span className="text-sm mt-1">Cash on Delivery</span>
-            </button>)
-         }
+            </button>
+          )}
         </div>
 
         {/* Dynamic Instructions */}
@@ -353,7 +353,7 @@ export default function Payment() {
                   {...register(
                     paymentMethod === "bank"
                       ? "bankAccountNumber"
-                      : "paymentNumber"
+                      : "paymentNumber",
                   )}
                   placeholder={
                     paymentMethod === "bank"
@@ -377,8 +377,6 @@ export default function Payment() {
               </div>
             </>
           )}
-
-        
 
           {/* Shipping Info (if book) */}
           {type === "book" && (

@@ -6,15 +6,13 @@ import catchAsync from "../utils/catchAsync";
 import AppError from "../utils/AppError";
 import sendResponse from "../utils/sendResponse";
 
-
 // Create Payment
-export const createPayment = catchAsync(async (req: Request, res: Response): Promise<void> => {
-
-  
+export const createPayment = catchAsync(
+  async (req: Request, res: Response): Promise<void> => {
     const user = (req as any).id;
-  
+
     // Validate input
-    const validatedData = PaymentSchema.parse({...req.body, user: user});
+    const validatedData = PaymentSchema.parse({ ...req.body, user: user });
 
     // Check if payment already exists for the same itemId and user
     // ✅ Book এর জন্য duplicate check করবে না, শুধু course এবং pdf এর জন্য
@@ -22,34 +20,45 @@ export const createPayment = catchAsync(async (req: Request, res: Response): Pro
       const isExistData = await Payment.findOne({
         itemId: validatedData.itemId,
         user: validatedData.user,
-        itemType: validatedData.itemType
+        itemType: validatedData.itemType,
       });
 
       if (isExistData) {
-        const itemTypeBangla = validatedData.itemType === "course" ? "কোর্স" : "পিডিএফ";
-        throw new AppError(400, `আপনি এই ${itemTypeBangla} এর জন্য ইতিমধ্যে পেমেন্ট সাবমিট করেছেন।`);
+        const itemTypeBangla =
+          validatedData.itemType === "course" ? "কোর্স" : "পিডিএফ";
+        throw new AppError(
+          400,
+          `আপনি এই ${itemTypeBangla} এর জন্য ইতিমধ্যে পেমেন্ট সাবমিট করেছেন।`,
+        );
       }
     }
 
     // Check if user exists
     const userExist = await User.findById(user);
     if (!userExist) {
-       throw new AppError(404, "user not found")
+      throw new AppError(404, "user not found");
     }
 
-    const payload = {...req.body, user:user}
+    const payload = { ...req.body, user: user };
 
     console.log(payload);
 
     // Create payment
     const payment = await Payment.create(payload);
 
-    sendResponse(res, {statusCode: 201, message: "Payment successful", data: payment});
-
-});
+    sendResponse(res, {
+      statusCode: 201,
+      message: "Payment successful",
+      data: payment,
+    });
+  },
+);
 
 // Get Payments
-export const getPayments = async (req: Request, res: Response): Promise<void> => {
+export const getPayments = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
   try {
     const payments = await Payment.find()
       .populate("user", "name email")
@@ -85,7 +94,7 @@ export const getPayments = async (req: Request, res: Response): Promise<void> =>
         } else {
           return payment;
         }
-      })
+      }),
     );
 
     res.status(200).json(populatedPayments);
@@ -95,53 +104,88 @@ export const getPayments = async (req: Request, res: Response): Promise<void> =>
   }
 };
 
-export const getPaymentsByItemType = catchAsync(async (req: Request, res: Response) => {
-  const { itemType, page = 1 } = req.query;
+export const getPaymentsByItemType = catchAsync(
+  async (req: Request, res: Response) => {
+    const {
+      itemType,
+      page = 1,
+      search = "",
+      limit: limitParam = 10,
+      filterDate = "",
+    } = req.query;
 
-  if (!itemType || !["course", "pdf", "book"].includes((itemType as string).toLowerCase())) {
-    throw new AppError(400, "Valid itemType is required (course, pdf, or book)");
-  }
+    if (
+      !itemType ||
+      !["course", "pdf", "book"].includes((itemType as string).toLowerCase())
+    ) {
+      throw new AppError(400, "Valid itemType is required (course, pdf, or book)");
+    }
 
-  const limit = 0;
-  const skip = (Number(page) - 1) * limit;
+    const limit = Number(limitParam);
+    const skip = (Number(page) - 1) * limit;
+    const type = (itemType as string).toLowerCase();
 
-  const type = (itemType as string).toLowerCase();
+    const baseQuery: any = {
+      itemType: { $regex: new RegExp(`^${type}$`, "i") },
+    };
 
-  const query = { itemType: { $regex: new RegExp(`^${type}$`, "i") } };  
+    // Search filter
+    if (search) {
+      baseQuery.$or = [
+        { transactionId: { $regex: search, $options: "i" } },
+        { status: { $regex: search, $options: "i" } },
+        { paymentMethod: { $regex: search, $options: "i" } },
+        { paymentNumber: { $regex: search, $options: "i" } },
+        { bankAccountNumber: { $regex: search, $options: "i" } },
+      ];
+    }
 
-  console.log("Querying with:", query);
+    // Single date filter — ওই দিনের শুরু থেকে শেষ পর্যন্ত
+    if (filterDate) {
+      const start = new Date(filterDate as string);
+      start.setHours(0, 0, 0, 0);
+      const end = new Date(filterDate as string);
+      end.setHours(23, 59, 59, 999);
+      baseQuery.createdAt = { $gte: start, $lte: end };
+    }
 
-  const [payments, totalCount] = await Promise.all([
-    Payment.find(query)
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit)
-      .populate("user", "name email")
-      .lean(),
-    Payment.countDocuments(query),
-  ]);
+    const [payments, totalCount] = await Promise.all([
+      Payment.find(baseQuery)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .populate("user", "name email")
+        .lean(),
+      Payment.countDocuments(baseQuery),
+    ]);
 
-  const totalPages = Math.ceil(totalCount / limit);
+    const totalPages = Math.ceil(totalCount / limit);
 
-  res.status(200).json({
-    success: true,
-    pagination: {
-      totalCount,
-      totalPages,
-      currentPage: Number(page),
-      hasNextPage: Number(page) < totalPages,
-      hasPrevPage: Number(page) > 1,
-    },
-    data: payments,
-  });
-});
+    res.status(200).json({
+      success: true,
+      pagination: {
+        totalCount,
+        totalPages,
+        currentPage: Number(page),
+        hasNextPage: Number(page) < totalPages,
+        hasPrevPage: Number(page) > 1,
+      },
+      data: payments,
+    });
+  },
+);
 
 
 // Get Payment by ID
-export const getPaymentByUserId = async (req: Request, res: Response): Promise<void> => {
+export const getPaymentByUserId = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
   try {
-    const payments = await Payment.find({ user: req.params.id })
-      .populate("user", "name email");
+    const payments = await Payment.find({ user: req.params.id }).populate(
+      "user",
+      "name email",
+    );
 
     if (!payments || payments.length === 0) {
       res.status(404).json({ error: "Payment not found" });
@@ -173,7 +217,7 @@ export const getPaymentByUserId = async (req: Request, res: Response): Promise<v
         } else {
           return payment;
         }
-      })
+      }),
     );
 
     res.status(200).json(populatedPayments);
@@ -182,7 +226,6 @@ export const getPaymentByUserId = async (req: Request, res: Response): Promise<v
     res.status(500).json({ error: "Internal server error" });
   }
 };
-
 
 export const getPaymentsByStatus = catchAsync(
   async (req: Request, res: Response) => {
@@ -194,18 +237,21 @@ export const getPaymentsByStatus = catchAsync(
       // Convert "approved,delivered" → ["approved", "delivered"]
       const statusArray = (status as string)
         .split(",")
-        .map(s => s.trim().toLowerCase());
+        .map((s) => s.trim().toLowerCase());
 
       filter.status = { $in: statusArray };
     }
 
-    const payments = await Payment.find(filter); 
-      console.log(payments);
+    const payments = await Payment.find(filter);
+    console.log(payments);
 
-   sendResponse(res, {statusCode: 200, message: "Successful", data: payments})
-  }
+    sendResponse(res, {
+      statusCode: 200,
+      message: "Successful",
+      data: payments,
+    });
+  },
 );
-
 
 export const getPdfPaymentsForInstructor = catchAsync(
   async (req: Request, res: Response) => {
@@ -223,21 +269,31 @@ export const getPdfPaymentsForInstructor = catchAsync(
 
     // Filter: only include PDFs where instructor matches
     const result = payments.filter(
-      (p: any) => p.itemId?.instructor?.toString() === instructorId.toString()
+      (p: any) => p.itemId?.instructor?.toString() === instructorId.toString(),
     );
 
-    sendResponse(res, {statusCode: 200, message: "Successful", data: result})
-  }
+    sendResponse(res, { statusCode: 200, message: "Successful", data: result });
+  },
 );
 
 // Optional: Validate incoming body with Zod
 const updatePaymentStatusSchema = z.object({
-  status: z.enum(["pending", "approved", "processing", "shipped", "delivered", "rejected", "cancelled"]),
+  status: z.enum([
+    "pending",
+    "approved",
+    "processing",
+    "shipped",
+    "delivered",
+    "rejected",
+    "cancelled",
+  ]),
 });
 
-
 // Update Payment Status
-export const updatePaymentStatus = async (req: Request, res: Response): Promise<void> => {
+export const updatePaymentStatus = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
   try {
     const { id } = req.params;
 

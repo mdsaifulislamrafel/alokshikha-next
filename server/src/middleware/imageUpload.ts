@@ -152,6 +152,27 @@ export const cleanupUploads = (): void => {
   }
 };
 
+const imageFileFilter: multer.Options["fileFilter"] = (_req, file, cb) => {
+  const allowed = ["image/jpeg", "image/png", "image/webp", "image/jpg"];
+  if (allowed.includes(file.mimetype)) {
+    cb(null, true);
+  } else {
+    cb(new Error("Invalid file type. Only JPEG, PNG, and WebP are allowed."));
+  }
+};
+
+export const uploadQuestionImages = multer({
+  storage: isCloudinaryConfigured && productStorage ? productStorage : localStorage,
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB per file
+  fileFilter: imageFileFilter,
+}).fields([
+  { name: "questionImage", maxCount: 1 },
+  { name: "optionImage_0", maxCount: 1 },
+  { name: "optionImage_1", maxCount: 1 },
+  { name: "optionImage_2", maxCount: 1 },
+  { name: "optionImage_3", maxCount: 1 },
+]);
+
 // Utility to get file path
 export const getUploadedFilePath = (filename: string): string => {
   return path.join(uploadsDir, filename);

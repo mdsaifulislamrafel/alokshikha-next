@@ -17,17 +17,19 @@ export const createQuiz = catchAsync(async (req: Request, res: Response) => {
     throw new AppError(400, "Please provide all required fields!");
   }
 
+  // Created as draft by default (isPublished: false)
   const quiz = await Quiz.create({
     title,
     description,
     categoryId,
     timer,
     createdBy: userId,
+    isPublished: false,
   });
 
   sendResponse(res, {
     statusCode: 201,
-    message: "Quiz created successfully",
+    message: "Quiz created as draft successfully",
     data: quiz,
   });
 });
@@ -38,18 +40,38 @@ export const updateQuiz = catchAsync(async (req: Request, res: Response) => {
   const { id } = req.params;
 
   const quiz = await Quiz.findById(id);
-  if (!quiz) throw new AppError(404, "Quiz not found"); 
+  if (!quiz) throw new AppError(404, "Quiz not found");
 
   quiz.title = title;
   quiz.description = description;
   quiz.timer = timer;
-  quiz.categoryId = categoryId
+  quiz.categoryId = categoryId;
 
   await quiz.save();
 
   sendResponse(res, {
     statusCode: 200,
     message: "Quiz updated successfully",
+    data: quiz,
+  });
+});
+
+// ======================= TOGGLE PUBLISH =======================
+// PUT /quiz/:id/publish
+export const togglePublish = catchAsync(async (req: Request, res: Response) => {
+  const { id } = req.params;
+
+  const quiz = await Quiz.findById(id);
+  if (!quiz) throw new AppError(404, "Quiz not found");
+
+  quiz.isPublished = !quiz.isPublished;
+  await quiz.save();
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: quiz.isPublished
+      ? "Quiz published successfully"
+      : "Quiz moved to draft",
     data: quiz,
   });
 });
@@ -62,6 +84,7 @@ export const deleteQuiz = catchAsync(async (req: Request, res: Response) => {
   if (!quiz) throw new AppError(404, "Quiz not found");
 
   await Question.deleteMany({ quizId: id });
+  await Attempt.deleteMany({ quizId: id });
   await Quiz.findByIdAndDelete(id);
 
   sendResponse(res, {
@@ -70,9 +93,9 @@ export const deleteQuiz = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
-// ======================= GET ALL QUIZZES =======================
+// ======================= GET ALL QUIZZES (admin) =======================
 export const getAllQuizzes = catchAsync(async (_req: Request, res: Response) => {
-  const quizzes = await Quiz.find().populate("createdBy CategoryId");
+  const quizzes = await Quiz.find().populate("createdBy categoryId");
 
   sendResponse(res, {
     statusCode: 200,
@@ -95,42 +118,45 @@ export const getQuizById = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
-
-// Controller: Get quizzes by categoryId(s)
+// ======================= GET QUIZZES BY CATEGORY (users — published only) =======================
 export const getQuizzesByCategory = catchAsync(async (req: Request, res: Response) => {
- 
-    let { categoryIds } = req.query;
+  let { categoryIds } = req.query;
 
-    // Ensure categoryIds is provided
-    if (!categoryIds) {
-      throw new AppError(400, "categoryIds query parameter is required");
-    }
+  if (!categoryIds) {
+    throw new AppError(400, "categoryIds query parameter is required");
+  }
 
-    // Handle multiple category IDs (string or array)
-    let categoryArray: string[] = [];
-    if (typeof categoryIds === "string") {
-      categoryArray = categoryIds.split(",").map((id) => id.trim());
-    } else if (Array.isArray(categoryIds)) {
-      categoryArray = categoryIds.map((id) => id.toString().trim());
-    }
+  let categoryArray: string[] = [];
+  if (typeof categoryIds === "string") {
+    categoryArray = categoryIds.split(",").map((id) => id.trim());
+  } else if (Array.isArray(categoryIds)) {
+    categoryArray = categoryIds.map((id) => id.toString().trim());
+  }
 
-    // Validate category IDs
-    const validIds = categoryArray.filter((id) => mongoose.Types.ObjectId.isValid(id));
-    if (validIds.length === 0) {
-      throw new AppError(400, "No valid categoryIds provided");
-    }
+  const validIds = categoryArray.filter((id) =>
+    mongoose.Types.ObjectId.isValid(id)
+  );
+  if (validIds.length === 0) {
+    throw new AppError(400, "No valid categoryIds provided");
+  }
 
-    // Fetch quizzes where categoryId matches any of the provided IDs
-    const quizzes = await Quiz.find({ categoryId: { $in: validIds } })
-      .populate("categoryId", "name") // optional: populate category name
-      .populate("createdBy", "name email") // optional: populate creator info
-      .sort({ createdAt: -1 });
+  // ← Only return PUBLISHED quizzes to users
+  const quizzes = await Quiz.find({
+    categoryId: { $in: validIds },
+    isPublished: true,
+  })
+    .populate("categoryId", "name")
+    .populate("createdBy", "name email")
+    .sort({ createdAt: -1 });
 
-    sendResponse(res, {statusCode: 200, message: "Quizzes retrived", data: quizzes});
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Quizzes retrieved",
+    data: quizzes,
+  });
 });
- 
 
-// ======================= ATTEMPT QUIZ =======================
+// ======================= ATTEMPT QUIZ (multiple attempts allowed) =======================
 export const attemptQuiz = catchAsync(async (req: Request, res: Response) => {
   const userId = (req as any).user._id;
   const { quizId, answers } = req.body;
@@ -138,36 +164,37 @@ export const attemptQuiz = catchAsync(async (req: Request, res: Response) => {
   const quiz = await Quiz.findById(quizId);
   if (!quiz) throw new AppError(404, "Quiz not found");
 
-  const userQuizAttemptExist = await Attempt.findOne({userId, quizId});
-
-  if(userQuizAttemptExist) {
-    throw new AppError(400, "You have already completed this quiz");
+  // ← Only allow attempting published quizzes
+  if (!quiz.isPublished) {
+    throw new AppError(403, "This quiz is not published yet");
   }
+
+  // ← REMOVED: unique attempt check — multiple attempts now allowed
 
   const questions = await Question.find({ quizId });
 
   let score = 0;
-  const answersArray: {
-    questionId: string;
-    selectedOption: string;
-  }[] = [];
+  const answersArray: { questionId: string; selectedOption: string }[] = [];
 
   for (const question of questions) {
     const userAnswer = answers.find(
-      (ans: any) => ans.questionId === question._id.toString()
+      (ans: any) => ans.questionId === (question as any)._id.toString()
     );
     if (userAnswer) {
-      const selectedOption = question.options.id(userAnswer.selectedOption);
+      const selectedOption = (question as any).options.id(
+        userAnswer.selectedOption
+      );
       if (selectedOption && selectedOption.isCorrect) {
         score += 1;
       }
       answersArray.push({
-        questionId: question._id.toString(),
-        selectedOption: userAnswer.selectedOption, 
+        questionId: (question as any)._id.toString(),
+        selectedOption: userAnswer.selectedOption,
       });
     }
   }
 
+  // ← Each attempt creates a new record (no uniqueness constraint)
   const attempt = await Attempt.create({
     userId,
     quizId,
@@ -175,6 +202,7 @@ export const attemptQuiz = catchAsync(async (req: Request, res: Response) => {
     answers: answersArray,
   });
 
+  // Track attempted quizzes on user (still useful for history)
   const user = await User.findById(userId);
   if (user && !user.attemptedQuizes.includes(quizId)) {
     user.attemptedQuizes.push(quizId);
@@ -192,7 +220,10 @@ export const attemptQuiz = catchAsync(async (req: Request, res: Response) => {
 export const getUserAttempts = catchAsync(async (req: Request, res: Response) => {
   const userId = (req as any).user._id;
 
-  const attempts = await Attempt.find({ userId }).populate("quizId");
+  // ← Return all attempts (multiple per quiz now possible)
+  const attempts = await Attempt.find({ userId })
+    .populate("quizId")
+    .sort({ createdAt: -1 });
 
   sendResponse(res, {
     statusCode: 200,
@@ -201,33 +232,42 @@ export const getUserAttempts = catchAsync(async (req: Request, res: Response) =>
   });
 });
 
-export const getUserAttemptByQuizId = catchAsync(async (req: Request, res: Response) => {
-  const userId = (req as any).user._id;
-  const {quizId} = req.params;
-  const attempt = await Attempt.findOne({userId, quizId})
-  .populate("userId", "name email") // populate user with specific fields
-  .populate("quizId", "title description") // populate quiz
-  .populate({
-    path: "answers.questionId", // nested path inside answers array
-    select: "questionText options", // include only necessary fields
-  });
+// ======================= GET USER ATTEMPT BY QUIZ ID (latest) =======================
+export const getUserAttemptByQuizId = catchAsync(
+  async (req: Request, res: Response) => {
+    const userId = (req as any).user._id;
+    const { quizId } = req.params;
 
-  sendResponse(res, {
-    statusCode: 200,
-    message: "User quiz attempt fetched successfully",
-    data: attempt,
-  });
-});
+    // ← Return ALL attempts for this quiz (sorted newest first)
+    const attempts = await Attempt.find({ userId, quizId })
+      .populate("userId", "name email")
+      .populate("quizId", "title description")
+      .populate({
+        path: "answers.questionId",
+        select: "questionText options explanation image",
+      })
+      .sort({ createdAt: -1 });
 
-// ======================= GET ADMIN QUIZZES =======================
+    sendResponse(res, {
+      statusCode: 200,
+      message: "User quiz attempts fetched successfully",
+      data: attempts,
+    });
+  }
+);
+
+// ======================= GET ADMIN QUIZZES (all — draft + published) =======================
 export const getAdminQuizzes = catchAsync(async (req: Request, res: Response) => {
   const userId = (req as any).user._id;
 
-  const quizzes = await Quiz.find({ createdBy: userId }).populate("createdBy categoryId");
+  // Admin sees both draft and published quizzes
+  const quizzes = await Quiz.find({ createdBy: userId }).populate(
+    "createdBy categoryId"
+  );
 
   sendResponse(res, {
     statusCode: 200,
-    message: "Admin quizzes fetched successfully", 
+    message: "Admin quizzes fetched successfully",
     data: quizzes,
   });
 });
@@ -236,7 +276,9 @@ export const getAdminQuizzes = catchAsync(async (req: Request, res: Response) =>
 export const getQuizAttempts = catchAsync(async (req: Request, res: Response) => {
   const { id } = req.params;
 
-  const attempts = await Attempt.find({ quizId: id }).populate("userId");
+  const attempts = await Attempt.find({ quizId: id })
+    .populate("userId")
+    .sort({ createdAt: -1 });
 
   sendResponse(res, {
     statusCode: 200,
@@ -244,5 +286,3 @@ export const getQuizAttempts = catchAsync(async (req: Request, res: Response) =>
     data: attempts,
   });
 });
- 
-

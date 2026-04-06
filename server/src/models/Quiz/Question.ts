@@ -1,6 +1,5 @@
 import { Schema, model, models, InferSchemaType, Model } from "mongoose";
 
-// ✅ Define schema directly (no need for manual Document interface)
 const questionSchema = new Schema(
   {
     quizId: {
@@ -13,12 +12,23 @@ const questionSchema = new Schema(
       required: true,
       trim: true,
     },
+    // Optional image for the question itself
+    image: {
+      type: String,
+      default: null,
+    },
     options: [
       {
+        // text OR image — at least one must be present (validated in controller)
         text: {
           type: String,
-          required: true,
+          default: "",
           trim: true,
+        },
+        // ← NEW: each option can have its own image
+        image: {
+          type: String,
+          default: null,
         },
         isCorrect: {
           type: Boolean,
@@ -26,13 +36,17 @@ const questionSchema = new Schema(
         },
       },
     ],
+    // Explanation shown after answering
+    explanation: {
+      type: String,
+      default: "",
+      trim: true,
+    },
   },
   { timestamps: true }
 );
 
-// ✅ Infer the type automatically from the schema
 export type QuestionType = InferSchemaType<typeof questionSchema>;
 
-// ✅ Create and export model safely (avoids OverwriteModelError in Next.js)
 export const Question: Model<QuestionType> =
   models.Question || model<QuestionType>("Question", questionSchema);

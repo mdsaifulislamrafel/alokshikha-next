@@ -1,12 +1,11 @@
-
-// src/types/quiz.ts
-
 export interface QuizType {
   _id: string;
   title: string;
   description: string;
   timer: number;
+  categoryId?: { _id: string; name: string } | string;
   createdBy: string;
+  isPublished: boolean; // ← NEW
   createdAt?: string;
   updatedAt?: string;
 }
@@ -30,13 +29,8 @@ export interface GetQuizResponse {
   data: QuizType[];
 }
 
-// 🧩 Define types
 export interface Option {
-  text: string;
-  isCorrect: boolean;
-}
-
-export interface Option {
+  _id?: string;
   text: string;
   isCorrect: boolean;
 }
@@ -45,6 +39,8 @@ export interface AddQuestionPayload {
   quizId: string;
   questionText: string;
   options: Option[];
+  explanation?: string; // ← NEW
+  image?: string | null;   // ← NEW (URL after upload)
 }
 
 export interface QuestionResponse {
@@ -52,11 +48,13 @@ export interface QuestionResponse {
   quizId: string;
   questionText: string;
   options: Option[];
+  explanation?: string; // ← NEW
+  image?: string | null;   // ← NEW
   createdAt?: string;
   updatedAt?: string;
 }
 
-export interface QuestionApiResponse{
+export interface QuestionApiResponse {
   statusCode: number;
   message: string;
   data: QuestionResponse[];
@@ -66,14 +64,14 @@ export interface UpdateQuestionPayload {
   id: string;
   questionText: string;
   options: Option[];
+  explanation?: string; // ← NEW
 }
 
 export interface IAnswerResponse {
-  questionId: string; // ObjectId in string form
-  selectedOption?: string; // ObjectId in string form
+  questionId: string;
+  selectedOption?: string;
 }
 
-// Represents a full Attempt record (as returned from API)
 export interface IAttemptResponse {
   _id: string;
   userId: string;
@@ -85,7 +83,7 @@ export interface IAttemptResponse {
   updatedAt?: string;
 }
 
-export interface AttemptsResponse{
+export interface AttemptsResponse {
   statusCode: number;
   message: string;
   data: IAttemptResponse[];

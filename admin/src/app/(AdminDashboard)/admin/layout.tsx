@@ -87,6 +87,11 @@ const sidebarItems: SidebarItem[] = [
     icon: FileQuestion,
   },
   {
+    title: "Quiz Reports",
+    href: "/admin/quiz/report",
+    icon: FileQuestion,
+  },
+  {
     title: "Manage All Products",
     icon: ShoppingCart,
     children: [

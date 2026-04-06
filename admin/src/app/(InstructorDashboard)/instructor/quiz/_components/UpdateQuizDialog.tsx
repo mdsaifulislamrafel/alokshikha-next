@@ -24,8 +24,8 @@ import {
 } from "@/components/ui/select";
 
 import { toast } from "react-hot-toast";
-import useDataHook from "@/redux/hooks/useDataHook";
 import { useUpdateQuizMutation } from "@/redux/features/quiz/quizApi";
+import { useGetCategoriesQuery } from "@/redux/features/category/categoryApi";
 
 // SAME SCHEMA AS CREATE
 const quizSchema = z.object({
@@ -51,7 +51,7 @@ export default function UpdateQuizDialog({
   onOpenChange,
   quiz,
 }: UpdateQuizDialogProps) {
-  const { assignedCategories: categories, userLoading } = useDataHook();
+  const { data: categories, isLoading: categoriesLoading } = useGetCategoriesQuery();
 
   const [updateQuiz, { isLoading }] = useUpdateQuizMutation();
 
@@ -114,13 +114,13 @@ export default function UpdateQuizDialog({
             <Select
               onValueChange={(value) => form.setValue("categoryId", value)}
               value={form.watch("categoryId")}
-              disabled={userLoading}
+              disabled={categoriesLoading}
             >
               <SelectTrigger>
                 <SelectValue placeholder="Select category" />
               </SelectTrigger>
               <SelectContent>
-                {categories.length > 0 ? (
+                {categories && categories.length > 0 ? (
                   categories.map((cat: any) => (
                     <SelectItem key={cat._id} value={cat._id}>
                       {cat.name}

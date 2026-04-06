@@ -23,47 +23,88 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  Search,
+  X,
+  CalendarIcon,
+} from "lucide-react";
 import toast from "react-hot-toast";
-import Image from "next/image";
+import { useDebounce } from "@/hooks/useDebounce";
 
 export default function OrderManagementPage() {
-  const [selectedTab, setSelectedTab] = useState<"course" | "pdf" | "book">(
-    "course",
-  );
+  const [selectedTab, setSelectedTab] = useState<"course" | "pdf" | "book">("course");
   const [page, setPage] = useState(1);
+  const [searchInput, setSearchInput] = useState("");
+  const [filterDate, setFilterDate] = useState("");
   const [selectedOrder, setSelectedOrder] = useState<any>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+
+  const debouncedSearch = useDebounce(searchInput, 500);
 
   const {
     data: paymentsRes,
     isLoading,
     isFetching,
     refetch,
-  } = useGetPaymentsByItemTypeQuery({ itemType: selectedTab, page });
+  } = useGetPaymentsByItemTypeQuery({
+    itemType: selectedTab,
+    page,
+    search: debouncedSearch,
+    filterDate,
+  });
 
-  const [updateStatus, { isLoading: updating }] =
-    useUpdateOrderStatusMutation();
+  const [updateStatus, { isLoading: updating }] = useUpdateOrderStatusMutation();
 
   const payments = paymentsRes?.data || [];
+  const pagination = paymentsRes?.pagination;
 
-  // Company information
   const companyInfo = {
-    name: "Alok Shikha",
-    logo: "/logo.webp", // Replace with your actual logo path
-    address: "80,Siddheshwari Circular Road, Dhaka, Bangladesh",
-    phone: "+8801819271307",
-    email: "alokshikha2023@gmail.com",
-    website: "https://alokshikha.com",
+    name: "MPC Academy",
+    logo: "/logo.webp",
+    address: "Malibug, Dhaka",
+    phone: "+8801911334810",
+    email: "mpcacademybd@gmail.com",
+    website: "https://mpcacademybd.com",
   };
 
-  // ⚙️ Handle status change
+  const handleTabChange = (val: string) => {
+    setSelectedTab(val as "course" | "pdf" | "book");
+    setPage(1);
+    setSearchInput("");
+    setFilterDate("");
+  };
+
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchInput(e.target.value);
+    setPage(1);
+  };
+
+  const clearSearch = () => {
+    setSearchInput("");
+    setPage(1);
+  };
+
+  const handleFilterDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setFilterDate(e.target.value);
+    setPage(1);
+  };
+
+  const clearFilterDate = () => {
+    setFilterDate("");
+    setPage(1);
+  };
+
   const handleStatusChange = async (paymentId: string, newStatus: string) => {
     try {
       await updateStatus({ id: paymentId, status: newStatus }).unwrap();
@@ -75,53 +116,33 @@ export default function OrderManagementPage() {
     }
   };
 
-  // ⚙️ Conditional status options
   const getStatusOptions = (itemType: string, status: string) => {
     if (itemType === "course" || itemType === "pdf") {
       return ["approved", "rejected"];
     }
-
     if (itemType === "book") {
       switch (status) {
-        case "pending":
-          return ["processing", "cancelled"];
-        case "processing":
-          return ["shipped"];
-        case "shipped":
-          return ["delivered"];
-        default:
-          return [];
+        case "pending": return ["processing", "cancelled"];
+        case "processing": return ["shipped"];
+        case "shipped": return ["delivered"];
+        default: return [];
       }
     }
-
     return [];
   };
 
-  // 🚫 Final statuses (disable select)
-  const isFinalStatus = (status: string) =>
-    ["", "delivered", "", "cancelled"].includes(status);
-
-  // 🧾 Get formatted address
   const getFormattedAddress = (order: any) => {
     const { address, city, district, division } = order.shippingInfo || {};
-    return `${address}, ${city}, ${district}, ${division}`;
+    return [address, city, district, division].filter(Boolean).join(", ");
   };
 
-  // 🧾 Calculate product price (total - shipping fee)
-  const getProductPrice = (order: any) => {
-    return order.price - (order.shippingFee || 0);
-  };
+  const getProductPrice = (order: any) => order.price - (order.shippingFee || 0);
 
-  // 🧾 Print Invoice
   const printInvoice = () => {
     const printContent = document.getElementById("invoice-content");
     if (printContent) {
       const printWindow = window.open("", "_blank");
       if (printWindow) {
-        const productPrice = getProductPrice(selectedOrder);
-        const shippingFee = selectedOrder.shippingFee || 0;
-        const totalAmount = productPrice + shippingFee;
-
         printWindow.document.write(`
           <html>
             <head>
@@ -129,62 +150,34 @@ export default function OrderManagementPage() {
               <style>
                 body { font-family: Arial, sans-serif; margin: 20px; }
                 .company-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; border-bottom: 2px solid #333; padding-bottom: 20px; }
-                .company-info { text-align: left; }
-                .company-logo { max-width: 150px; max-height: 80px; }
                 .company-name { font-size: 28px; font-weight: bold; color: #333; margin-bottom: 5px; }
-                .company-tagline { font-size: 14px; color: #666; margin-bottom: 10px; }
                 .company-contact { font-size: 12px; color: #555; }
                 .invoice-title { text-align: center; font-size: 24px; font-weight: bold; margin: 20px 0; }
-                .invoice-details { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 20px 0; }
-                .detail-section { margin-bottom: 15px; }
-                .detail-label { font-weight: bold; color: #666; font-size: 12px; text-transform: uppercase; }
-                .detail-value { margin-top: 5px; font-size: 14px; }
                 .table { width: 100%; border-collapse: collapse; margin: 20px 0; }
                 .table th, .table td { border: 1px solid #ddd; padding: 12px; text-align: left; }
                 .table th { background-color: #f5f5f5; font-weight: bold; }
-                .total-section { text-align: right; margin-top: 20px; font-size: 16px; }
                 .grand-total { border-top: 2px solid #333; padding-top: 10px; margin-top: 10px; font-size: 18px; font-weight: bold; }
                 .footer { margin-top: 40px; text-align: center; font-size: 12px; color: #666; border-top: 1px solid #ddd; padding-top: 20px; }
-                @media print { 
-                  body { margin: 0; } 
-                  .no-print { display: none; }
-                }
+                @media print { .no-print { display: none; } }
               </style>
             </head>
             <body>
               <div class="company-header">
-                <div class="company-info">
+                <div>
                   <div class="company-name">${companyInfo.name}</div>
-                  <div class="company-tagline">Quality Products & Services</div>
-                  <div class="company-contact">
-                    ${companyInfo.address} | ${companyInfo.phone}<br>
-                    ${companyInfo.email} | ${companyInfo.website}
-                  </div>
+                  <div class="company-contact">${companyInfo.address} | ${companyInfo.phone}<br>${companyInfo.email} | ${companyInfo.website}</div>
                 </div>
-                <div class="company-logo">
-                  <img src="${
-                    companyInfo.logo
-                  }" alt="Company Logo" style="max-width: 150px; max-height: 80px;" onerror="this.style.display='none'">
-                </div>
+                <img src="${companyInfo.logo}" alt="Logo" style="max-width:150px;max-height:80px;" onerror="this.style.display='none'">
               </div>
-              
               <div class="invoice-title">TAX INVOICE</div>
-              
               ${printContent.innerHTML}
-              
               <div class="footer">
                 <p>Thank you for your business!</p>
-                <p>For any queries, please contact: ${companyInfo.phone} | ${
-                  companyInfo.email
-                }</p>
-                <p>&copy; ${new Date().getFullYear()} ${
-                  companyInfo.name
-                }. All rights reserved.</p>
+                <p>&copy; ${new Date().getFullYear()} ${companyInfo.name}. All rights reserved.</p>
               </div>
-
-              <div class="no-print" style="margin-top: 20px; text-align: center;">
-                <button onclick="window.print()" style="padding: 10px 20px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer;">Print Invoice</button>
-                <button onclick="window.close()" style="padding: 10px 20px; background: #dc3545; color: white; border: none; border-radius: 5px; cursor: pointer; margin-left: 10px;">Close</button>
+              <div class="no-print" style="margin-top:20px;text-align:center;">
+                <button onclick="window.print()" style="padding:10px 20px;background:#007bff;color:white;border:none;border-radius:5px;cursor:pointer;">Print</button>
+                <button onclick="window.close()" style="padding:10px 20px;background:#dc3545;color:white;border:none;border-radius:5px;cursor:pointer;margin-left:10px;">Close</button>
               </div>
             </body>
           </html>
@@ -199,17 +192,34 @@ export default function OrderManagementPage() {
     setIsDialogOpen(true);
   };
 
+  const renderPageNumbers = () => {
+    if (!pagination) return null;
+    const { totalPages, currentPage } = pagination;
+    const pages: (number | "...")[] = [];
+
+    if (totalPages <= 7) {
+      for (let i = 1; i <= totalPages; i++) pages.push(i);
+    } else {
+      pages.push(1);
+      if (currentPage > 3) pages.push("...");
+      for (
+        let i = Math.max(2, currentPage - 1);
+        i <= Math.min(totalPages - 1, currentPage + 1);
+        i++
+      ) {
+        pages.push(i);
+      }
+      if (currentPage < totalPages - 2) pages.push("...");
+      pages.push(totalPages);
+    }
+    return pages;
+  };
+
   return (
     <div className="p-6 space-y-6">
       <h1 className="text-2xl font-semibold">Order Management</h1>
 
-      <Tabs
-        value={selectedTab}
-        onValueChange={(val) =>
-          setSelectedTab(val as "course" | "pdf" | "book")
-        }
-        className="w-full"
-      >
+      <Tabs value={selectedTab} onValueChange={handleTabChange} className="w-full">
         <TabsList className="flex gap-2 mb-4">
           <TabsTrigger value="course">Courses</TabsTrigger>
           <TabsTrigger value="pdf">PDFs</TabsTrigger>
@@ -217,53 +227,99 @@ export default function OrderManagementPage() {
         </TabsList>
 
         <TabsContent value={selectedTab}>
+          {/* Search + Date Filter */}
+          <div className="flex flex-wrap items-center gap-3 mb-4">
+            {/* Search */}
+            <div className="relative w-full max-w-sm">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
+              <Input
+                placeholder="Search by transaction ID, status, method..."
+                value={searchInput}
+                onChange={handleSearchChange}
+                className="pl-9 pr-9"
+              />
+              {searchInput && (
+                <button
+                  onClick={clearSearch}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            {/* Date Filter */}
+            <div className="relative">
+              <CalendarIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4 pointer-events-none" />
+              <Input
+                type="date"
+                value={filterDate}
+                onChange={handleFilterDateChange}
+                className="pl-9 w-[170px]"
+                title="Filter by date"
+              />
+            </div>
+
+            {/* Clear Date Button */}
+            {filterDate && (
+              <Button variant="outline" size="sm" onClick={clearFilterDate} className="gap-1">
+                <X className="w-3 h-3" />
+                Clear Date
+              </Button>
+            )}
+
+            {/* Total Count */}
+            {pagination && (
+              <span className="text-sm text-muted-foreground whitespace-nowrap ml-auto">
+                মোট: {pagination.totalCount} টি
+              </span>
+            )}
+          </div>
+
           {isLoading || isFetching ? (
             <LoadingState />
           ) : payments && payments.length > 0 ? (
-            <div className="border rounded-lg overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>#</TableHead>
-                    <TableHead>User</TableHead>
-                    <TableHead>Amount</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Method</TableHead>
-                    <TableHead>Transaction ID</TableHead>
-                    <TableHead>Payment Number</TableHead>
-                    <TableHead>Date</TableHead>
-                    {selectedTab === "book" && (
-                      <>
-                        <TableHead>Phone</TableHead>
-                        <TableHead>Shipping Address</TableHead>
-                        <TableHead>Actions</TableHead>
-                      </>
-                    )}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {payments.map((order: any, index: number) => (
-                    <TableRow key={order._id}>
-                      <TableCell>{index + 1}</TableCell>
-                      <TableCell className="capitalize">
-                        {order.user?.name || "N/A"}
-                      </TableCell>
-                      <TableCell>৳{order.price}</TableCell>
-
-                      {/* ✅ Status Dropdown */}
-                      <TableCell>
-                        <Select
-                          onValueChange={(value) =>
-                            handleStatusChange(order._id, value)
-                          }
-                          disabled={isFinalStatus(order.status) || updating}
-                        >
-                          <SelectTrigger className="w-[140px] capitalize">
-                            <SelectValue placeholder={order.status} />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {getStatusOptions(order.itemType, order.status).map(
-                              (statusOption) => (
+            <>
+              <div className="border rounded-lg overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>#</TableHead>
+                      <TableHead>User</TableHead>
+                      <TableHead>Amount</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Method</TableHead>
+                      <TableHead>Transaction ID</TableHead>
+                      <TableHead>Payment Number</TableHead>
+                      <TableHead>Date</TableHead>
+                      {selectedTab === "book" && (
+                        <>
+                          <TableHead>Phone</TableHead>
+                          <TableHead>Shipping Address</TableHead>
+                          <TableHead>Actions</TableHead>
+                        </>
+                      )}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {payments.map((order: any, index: number) => (
+                      <TableRow key={order._id}>
+                        <TableCell>
+                          {((pagination?.currentPage ?? 1) - 1) * 10 + index + 1}
+                        </TableCell>
+                        <TableCell className="capitalize">
+                          {order.user?.name || "N/A"}
+                        </TableCell>
+                        <TableCell>৳{order.price}</TableCell>
+                        <TableCell>
+                          <Select
+                            onValueChange={(value) => handleStatusChange(order._id, value)}
+                          >
+                            <SelectTrigger className="w-[140px] capitalize">
+                              <SelectValue placeholder={order.status} />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {getStatusOptions(order.itemType, order.status).map((statusOption) => (
                                 <SelectItem
                                   key={statusOption}
                                   value={statusOption}
@@ -271,52 +327,114 @@ export default function OrderManagementPage() {
                                 >
                                   {statusOption}
                                 </SelectItem>
-                              ),
-                            )}
-                          </SelectContent>
-                        </Select>
-                      </TableCell>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </TableCell>
+                        <TableCell className="capitalize">{order.paymentMethod}</TableCell>
+                        <TableCell>{order.transactionId || "N/A"}</TableCell>
+                        <TableCell>
+                          {order.paymentMethod === "bank"
+                            ? order.bankAccountNumber || "N/A"
+                            : order.paymentNumber || "N/A"}
+                        </TableCell>
+                        <TableCell>
+                          {new Date(order.createdAt).toLocaleDateString()}
+                        </TableCell>
+                        {selectedTab === "book" && (
+                          <>
+                            <TableCell>{order.shippingInfo?.phone}</TableCell>
+                            <TableCell className="max-w-[200px] truncate">
+                              {getFormattedAddress(order)}
+                            </TableCell>
+                            <TableCell>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => openOrderDetails(order)}
+                              >
+                                View Details
+                              </Button>
+                            </TableCell>
+                          </>
+                        )}
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
 
-                      <TableCell className="capitalize">
-                        {order.paymentMethod}
-                      </TableCell>
-                      <TableCell className="capitalize">
-                        {order.transactionId || "N/A"}
-                      </TableCell>
-                      <TableCell>
-                        {order.paymentMethod === "bank"
-                          ? order.bankAccountNumber || "N/A"
-                          : order.paymentNumber || "N/A"}
-                      </TableCell>
-                      <TableCell>
-                        {new Date(order.createdAt).toLocaleDateString()}
-                      </TableCell>
-
-                      {selectedTab === "book" && (
-                        <>
-                          <TableCell>{order.shippingInfo?.phone}</TableCell>
-                          <TableCell className="max-w-[200px] truncate">
-                            {getFormattedAddress(order)}
-                          </TableCell>
-                          <TableCell>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => openOrderDetails(order)}
-                            >
-                              View Details
-                            </Button>
-                          </TableCell>
-                        </>
-                      )}
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+              {/* Pagination */}
+              {pagination && pagination.totalPages > 1 && (
+                <div className="flex items-center justify-between mt-4">
+                  <p className="text-sm text-muted-foreground">
+                    Page {pagination.currentPage} of {pagination.totalPages}
+                  </p>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="w-8 h-8"
+                      onClick={() => setPage(1)}
+                      disabled={!pagination.hasPrevPage}
+                    >
+                      <ChevronsLeft className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="w-8 h-8"
+                      onClick={() => setPage((p) => p - 1)}
+                      disabled={!pagination.hasPrevPage}
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </Button>
+                    {renderPageNumbers()?.map((p, i) =>
+                      p === "..." ? (
+                        <span key={`ellipsis-${i}`} className="px-2 text-muted-foreground">
+                          ...
+                        </span>
+                      ) : (
+                        <Button
+                          key={p}
+                          variant={pagination.currentPage === p ? "default" : "outline"}
+                          size="icon"
+                          className="w-8 h-8"
+                          onClick={() => setPage(p as number)}
+                        >
+                          {p}
+                        </Button>
+                      )
+                    )}
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="w-8 h-8"
+                      onClick={() => setPage((p) => p + 1)}
+                      disabled={!pagination.hasNextPage}
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="w-8 h-8"
+                      onClick={() => setPage(pagination.totalPages)}
+                      disabled={!pagination.hasNextPage}
+                    >
+                      <ChevronsRight className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
           ) : (
             <div className="text-center text-muted-foreground py-10">
-              No payments found for this category.
+              {debouncedSearch
+                ? `"${debouncedSearch}" এর জন্য কোনো payment পাওয়া যায়নি।`
+                : filterDate
+                ? `${filterDate} তারিখে কোনো payment পাওয়া যায়নি।`
+                : "No payments found for this category."}
             </div>
           )}
         </TabsContent>
@@ -328,30 +446,18 @@ export default function OrderManagementPage() {
           <DialogHeader>
             <DialogTitle>Order Details & Invoice</DialogTitle>
           </DialogHeader>
-
           {selectedOrder && (
             <div className="space-y-6">
-              {/* Company Header for Preview */}
               <div className="flex justify-between items-center border-b pb-4">
                 <div className="space-y-2">
                   <h2 className="text-2xl font-bold">{companyInfo.name}</h2>
                   <p className="text-sm text-gray-600">{companyInfo.address}</p>
-                  <p className="text-sm text-gray-600">
-                    {companyInfo.phone} | {companyInfo.email}
-                  </p>
+                  <p className="text-sm text-gray-600">{companyInfo.phone} | {companyInfo.email}</p>
                 </div>
-                <div className="w-32 h-18 flex items-center justify-center rounded overflow-hidden">
-                  <img
-                    src="/logo.webp"
-                    alt="Company Logo"
-                    className="w-18 h-18 object-cover rounded-full"
-                  />
-                </div>
+                <img src="/logo.webp" alt="Logo" className="w-18 h-18 object-cover rounded-full" />
               </div>
 
-              {/* Invoice Content */}
               <div id="invoice-content">
-                {/* Header */}
                 <div className="text-center border-b pb-4 mb-6">
                   <div className="text-xl font-bold">TAX INVOICE</div>
                   <div className="text-sm text-gray-600 mt-2">
@@ -360,169 +466,86 @@ export default function OrderManagementPage() {
                   </div>
                 </div>
 
-                {/* Order & Customer Details */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
                   <div className="space-y-4">
                     <div>
-                      <div className="text-sm font-semibold text-gray-500 uppercase mb-2">
-                        CUSTOMER INFORMATION
-                      </div>
+                      <div className="text-sm font-semibold text-gray-500 uppercase mb-2">CUSTOMER INFORMATION</div>
                       <div className="space-y-1">
-                        <div>
-                          <strong>Name:</strong> {selectedOrder.user?.name}
-                        </div>
-                        <div>
-                          <strong>Phone:</strong>{" "}
-                          {selectedOrder.shippingInfo?.phone}
-                        </div>
+                        <div><strong>Name:</strong> {selectedOrder.user?.name}</div>
+                        <div><strong>Phone:</strong> {selectedOrder.shippingInfo?.phone}</div>
                       </div>
                     </div>
-
                     <div>
-                      <div className="text-sm font-semibold text-gray-500 uppercase mb-2">
-                        PAYMENT INFORMATION
-                      </div>
+                      <div className="text-sm font-semibold text-gray-500 uppercase mb-2">PAYMENT INFORMATION</div>
                       <div className="space-y-1">
-                        <div>
-                          <strong>Method:</strong> {selectedOrder.paymentMethod}
-                        </div>
+                        <div><strong>Method:</strong> {selectedOrder.paymentMethod}</div>
                         <div>
                           <strong>Number:</strong>{" "}
                           {selectedOrder.paymentMethod === "bank"
                             ? selectedOrder.bankAccountNumber
                             : selectedOrder.paymentNumber}
                         </div>
-                        <div>
-                          <strong>Status:</strong>{" "}
-                          <span className="capitalize">
-                            {selectedOrder.status}
-                          </span>
-                        </div>
+                        <div><strong>Status:</strong> <span className="capitalize">{selectedOrder.status}</span></div>
                       </div>
                     </div>
                   </div>
 
                   <div className="space-y-4">
                     <div>
-                      <div className="text-sm font-semibold text-gray-500 uppercase mb-2">
-                        SHIPPING ADDRESS
-                      </div>
-                      <div className="space-y-1">
-                        <div>
-                          <strong>Address:</strong>{" "}
-                          {getFormattedAddress(selectedOrder)}
-                        </div>
-                      </div>
+                      <div className="text-sm font-semibold text-gray-500 uppercase mb-2">SHIPPING ADDRESS</div>
+                      <div><strong>Address:</strong> {getFormattedAddress(selectedOrder)}</div>
                     </div>
-
                     <div>
-                      <div className="text-sm font-semibold text-gray-500 uppercase mb-2">
-                        ORDER INFORMATION
-                      </div>
+                      <div className="text-sm font-semibold text-gray-500 uppercase mb-2">ORDER INFORMATION</div>
                       <div className="space-y-1">
-                        <div>
-                          <strong>Order ID:</strong> {selectedOrder._id}
-                        </div>
-                        <div>
-                          <strong>Item ID:</strong> {selectedOrder.itemId}
-                        </div>
-                        <div>
-                          <strong>Item Type:</strong>{" "}
-                          <span className="capitalize">
-                            {selectedOrder.itemType}
-                          </span>
-                        </div>
+                        <div><strong>Order ID:</strong> {selectedOrder._id}</div>
+                        <div><strong>Item ID:</strong> {selectedOrder.itemId}</div>
+                        <div><strong>Item Type:</strong> <span className="capitalize">{selectedOrder.itemType}</span></div>
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* Order Items */}
                 <table className="w-full border-collapse border border-gray-300 mb-6">
                   <thead>
                     <tr className="bg-gray-50">
-                      <th className="border border-gray-300 p-3 text-left">
-                        Description
-                      </th>
-                      <th className="border border-gray-300 p-3 text-left">
-                        Product Price
-                      </th>
-                      <th className="border border-gray-300 p-3 text-left">
-                        Shipping Fee
-                      </th>
-                      <th className="border border-gray-300 p-3 text-left">
-                        Total Amount
-                      </th>
+                      <th className="border border-gray-300 p-3 text-left">Description</th>
+                      <th className="border border-gray-300 p-3 text-left">Product Price</th>
+                      <th className="border border-gray-300 p-3 text-left">Shipping Fee</th>
+                      <th className="border border-gray-300 p-3 text-left">Total Amount</th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr>
                       <td className="border border-gray-300 p-3">
-                        <div>
-                          <strong>
-                            {selectedOrder.itemType.toUpperCase()} Purchase
-                          </strong>
-                        </div>
-                        <div className="text-sm text-gray-600">
-                          Item ID: {selectedOrder.itemId}
-                        </div>
+                        <div><strong>{selectedOrder.itemType.toUpperCase()} Purchase</strong></div>
+                        <div className="text-sm text-gray-600">Item ID: {selectedOrder.itemId}</div>
                       </td>
-                      <td className="border border-gray-300 p-3">
-                        ৳{getProductPrice(selectedOrder)}
-                      </td>
-                      <td className="border border-gray-300 p-3">
-                        ৳{selectedOrder.shippingFee || 0}
-                      </td>
-                      <td className="border border-gray-300 p-3">
-                        <strong>৳{selectedOrder.price}</strong>
-                      </td>
+                      <td className="border border-gray-300 p-3">৳{getProductPrice(selectedOrder)}</td>
+                      <td className="border border-gray-300 p-3">৳{selectedOrder.shippingFee || 0}</td>
+                      <td className="border border-gray-300 p-3"><strong>৳{selectedOrder.price}</strong></td>
                     </tr>
                   </tbody>
                 </table>
 
-                {/* Totals */}
                 <div className="text-right space-y-2">
-                  <div className="text-lg">
-                    Product Price: ৳{getProductPrice(selectedOrder)}
-                  </div>
-                  <div className="text-lg">
-                    Shipping Fee: ৳{selectedOrder.shippingFee || 0}
-                  </div>
-                  <div className="grand-total text-xl font-bold">
-                    Grand Total: ৳{selectedOrder.price}
-                  </div>
+                  <div className="text-lg">Product Price: ৳{getProductPrice(selectedOrder)}</div>
+                  <div className="text-lg">Shipping Fee: ৳{selectedOrder.shippingFee || 0}</div>
+                  <div className="text-xl font-bold border-t pt-2">Grand Total: ৳{selectedOrder.price}</div>
                 </div>
 
-                {/* Order Timeline */}
                 <div className="mt-8 pt-4 border-t">
-                  <div className="text-sm font-semibold text-gray-500 uppercase mb-2">
-                    ORDER TIMELINE
-                  </div>
+                  <div className="text-sm font-semibold text-gray-500 uppercase mb-2">ORDER TIMELINE</div>
                   <div className="space-y-1 text-sm">
-                    <div>
-                      <strong>Order Placed:</strong>{" "}
-                      {new Date(selectedOrder.createdAt).toLocaleString()}
-                    </div>
-                    <div>
-                      <strong>Last Updated:</strong>{" "}
-                      {new Date(selectedOrder.updatedAt).toLocaleString()}
-                    </div>
+                    <div><strong>Order Placed:</strong> {new Date(selectedOrder.createdAt).toLocaleString()}</div>
+                    <div><strong>Last Updated:</strong> {new Date(selectedOrder.updatedAt).toLocaleString()}</div>
                   </div>
                 </div>
               </div>
 
-              {/* Action Buttons */}
               <div className="flex gap-3 pt-4 border-t">
-                <Button onClick={printInvoice} className="flex-1">
-                  Print Invoice
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => setIsDialogOpen(false)}
-                  className="flex-1"
-                >
-                  Close
-                </Button>
+                <Button onClick={printInvoice} className="flex-1">Print Invoice</Button>
+                <Button variant="outline" onClick={() => setIsDialogOpen(false)} className="flex-1">Close</Button>
               </div>
             </div>
           )}

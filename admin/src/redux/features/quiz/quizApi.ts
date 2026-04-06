@@ -6,13 +6,12 @@ import {
   CreateQuizResponse,
   GetQuizResponse,
   QuestionApiResponse,
-  QuestionResponse,
   UpdateQuestionPayload,
 } from "./quizTypes";
 
 const quizApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    // Create Quiz
+    // ── Create Quiz (always draft) ─────────────────────────────────────────
     createQuiz: builder.mutation<CreateQuizResponse, CreateQuizRequest>({
       query: (quizData) => ({
         url: "/quiz/create",
@@ -22,23 +21,32 @@ const quizApi = baseApi.injectEndpoints({
       invalidatesTags: ["Quiz"],
     }),
 
-    // Get Admin/Instructor quizzes
+    // ── Get Admin/Instructor quizzes (draft + published) ───────────────────
     getQuiz: builder.query<GetQuizResponse, void>({
       query: () => "/quiz/admin-quizzes",
       providesTags: ["Quiz"],
     }),
 
-    // Update Quiz by ID
+    // ── Update Quiz ────────────────────────────────────────────────────────
     updateQuiz: builder.mutation({
-        query: ({id, data}) => ({
-          url: `/quiz/${id}`,
-          method: "PUT",
-          body: data
-        }),
-        invalidatesTags: ["Quiz"]
+      query: ({ id, data }) => ({
+        url: `/quiz/${id}`,
+        method: "PUT",
+        body: data,
+      }),
+      invalidatesTags: ["Quiz"],
     }),
 
-    // Delete Quiz by ID
+    // ── Toggle Publish/Draft ───────────────────────────────────────────────
+    togglePublish: builder.mutation<{ message: string; data: any }, string>({
+      query: (id) => ({
+        url: `/quiz/${id}/publish`,
+        method: "PUT",
+      }),
+      invalidatesTags: ["Quiz"],
+    }),
+
+    // ── Delete Quiz ────────────────────────────────────────────────────────
     deleteQuiz: builder.mutation<void, string>({
       query: (id) => ({
         url: `/quiz/${id}`,
@@ -47,40 +55,40 @@ const quizApi = baseApi.injectEndpoints({
       invalidatesTags: ["Quiz"],
     }),
 
-    //Get quiz attempts by quiz ID
+    // ── Get quiz attempts by quiz ID ───────────────────────────────────────
     getQuizAttemps: builder.query<AttemptsResponse, string>({
       query: (id) => `/quiz/attempts/${id}`,
       providesTags: ["Quiz"],
     }),
 
-    // Add a new question to a quiz
-    addQuestion: builder.mutation<void, AddQuestionPayload>({
-      query: (data) => ({
+    // ── Add Question (FormData — supports image) ───────────────────────────
+    addQuestion: builder.mutation<void, FormData>({
+      query: (formData) => ({
         url: "/quiz/questions",
         method: "POST",
-        body: data,
+        body: formData,
+        // Do NOT set Content-Type — browser sets it with boundary for FormData
       }),
       invalidatesTags: ["Question"],
     }),
 
-    // Get all questions by quiz ID
+    // ── Get all questions by quiz ID ───────────────────────────────────────
     getQuestionsByQuiz: builder.query<QuestionApiResponse, string>({
       query: (quizId: string) => `/quiz/questions/${quizId}`,
       providesTags: ["Question"],
     }),
 
-
-    // Update single question
-    updateQuestion: builder.mutation<void, UpdateQuestionPayload>({
-      query: ({ id, ...body }) => ({
+    // ── Update question (FormData — supports image) ────────────────────────
+    updateQuestion: builder.mutation<void, { id: string; formData: FormData }>({
+      query: ({ id, formData }) => ({
         url: `/quiz/question/${id}`,
         method: "PATCH",
-        body,
+        body: formData,
       }),
-      invalidatesTags: ["Question", "Quiz"], // optional cache invalidation
+      invalidatesTags: ["Question", "Quiz"],
     }),
 
-    // Delete single question
+    // ── Delete Question ────────────────────────────────────────────────────
     deleteQuestion: builder.mutation<{ message: string }, string>({
       query: (id) => ({
         url: `/quiz/question/${id}`,
@@ -88,8 +96,6 @@ const quizApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ["Question"],
     }),
-
-
   }),
 });
 
@@ -97,6 +103,7 @@ export const {
   useGetQuizQuery,
   useCreateQuizMutation,
   useUpdateQuizMutation,
+  useTogglePublishMutation,   // ← NEW
   useDeleteQuizMutation,
   useGetQuizAttempsQuery,
   useAddQuestionMutation,

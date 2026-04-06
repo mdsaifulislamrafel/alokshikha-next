@@ -18,7 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCreateQuizMutation } from "@/redux/features/quiz/quizApi";
 import { toast } from "react-hot-toast";
-import useDataHook from "@/redux/hooks/useDataHook";
+import { useGetCategoriesQuery } from "@/redux/features/category/categoryApi";
 
 // ✅ Validation schema
 const quizSchema = z.object({
@@ -44,8 +44,7 @@ export default function CreateQuizDialog({
   open,
   onOpenChange,
 }: CreateQuizDialogProps) {
-  const {currentUser, assignedCategories: categories, userLoading} = useDataHook();
-  
+  const {data: categories, isLoading: categoriesLoading} = useGetCategoriesQuery();
   const [createQuiz, { isLoading }] = useCreateQuizMutation();
 
   const form = useForm<QuizFormData>({
@@ -108,14 +107,14 @@ export default function CreateQuizDialog({
             <Select
               onValueChange={(value) => form.setValue("categoryId", value)}
               value={form.watch("categoryId")}
-              disabled={userLoading}
+              disabled={categoriesLoading}
             >
               <SelectTrigger>
                 <SelectValue placeholder="Select a category" />
               </SelectTrigger>
               <SelectContent>
-                {categories.length > 0 ? (
-                  categories.map((cat: any) => (
+                {categories && categories?.length > 0 ? (
+                  categories?.map((cat: any) => (
                     <SelectItem key={cat._id} value={cat._id}>
                       {cat.name}
                     </SelectItem>

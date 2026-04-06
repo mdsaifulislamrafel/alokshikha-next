@@ -23,9 +23,9 @@ const paymentApi = baseApi.injectEndpoints({
     }),
 
     // ✅ Get Payments by item type (admin or user-specific depending on backend logic)
-    getPaymentsByItemType: builder.query<ItemTypeResponse, {itemType: string, page: number}>({
-      query: ({itemType, page}) => ({
-        url: `/payment/item-type?itemType=${itemType}&page=page`,
+    getPaymentsByItemType: builder.query<ItemTypeResponse, { itemType: string; page: number; search?: string; filterDate?: string }>({
+      query: ({ itemType, page, search = "", filterDate = "" }) => ({
+        url: `/payment/item-type?itemType=${itemType}&page=${page}&search=${search}&limit=10&filterDate=${filterDate}`,
         method: "GET",
       }),
       providesTags: ["Payment"],

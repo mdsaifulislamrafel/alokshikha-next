@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { skipToken } from "@reduxjs/toolkit/query";
 import toast from "react-hot-toast";
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -21,7 +22,7 @@ import LoadingState from "@/components/shared/LoadingState";
 export default function StartQuiz() {
   const params = useSearchParams();
   const quizId = params.get("quizId");
-  const timer = Number(params.get("timer")) || 1; // fallback 1 min
+  const timer = Number(params.get("timer")) || 1;
   const router = useRouter();
 
   const [userAnswers, setUserAnswers] = useState<
@@ -29,86 +30,87 @@ export default function StartQuiz() {
   >([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
-  const [remainingTime, setRemainingTime] = useState(timer * 60); // seconds
+  const [remainingTime, setRemainingTime] = useState(timer * 60);
   const [isTimeOver, setIsTimeOver] = useState(false);
   const [showTimeOverDialog, setShowTimeOverDialog] = useState(false);
 
-  // ✅ Fetch quiz questions
   const { data: quizQuestionsRes, isLoading: questionLoading } =
     useGetQuizQuestionsQuery(quizId ?? skipToken);
 
   const questions = quizQuestionsRes?.data || [];
 
-  // ✅ Submit attempt mutation
   const [submitQuizAttempt, { isLoading: submitting }] =
     useSubmitQuizAttemptMutation();
 
-  // ✅ Select option handler
+  // Restore selected option when navigating back
+  useEffect(() => {
+    if (!questions.length) return;
+    const currentQ = questions[currentIndex];
+    const saved = userAnswers.find((a) => a.questionId === currentQ._id);
+    setSelectedOption(saved?.selectedOption ?? null);
+  }, [currentIndex, questions]);
+
   const handleOptionSelect = (questionId: string, optionId: string) => {
     setSelectedOption(optionId);
     setUserAnswers((prev) => {
       const existing = prev.find((a) => a.questionId === questionId);
       if (existing) {
         return prev.map((a) =>
-          a.questionId === questionId ? { ...a, selectedOption: optionId } : a
+          a.questionId === questionId
+            ? { ...a, selectedOption: optionId }
+            : a
         );
       }
       return [...prev, { questionId, selectedOption: optionId }];
     });
   };
 
-  // ✅ Submit quiz
   const handleFinish = async () => {
     try {
-      const payload = {
-        quizId,
-        answers: userAnswers,
-      };
-      await submitQuizAttempt(payload).unwrap();
+      await submitQuizAttempt({ quizId, answers: userAnswers }).unwrap();
       toast.success("Quiz submitted successfully!");
       setShowTimeOverDialog(false);
-      router.push(`/user/quiz/result/${quizId}`)
+      router.push(`/user/quiz/result/${quizId}`);
     } catch (err: any) {
-      console.error(err);
-      toast.error(err.data?.message || "Something went wrong while submitting the quiz.");
+      toast.error(
+        err.data?.message || "Something went wrong while submitting the quiz."
+      );
     }
   };
 
-  // ✅ Timer effect
+  // Timer
   useEffect(() => {
     if (remainingTime <= 0) {
       setIsTimeOver(true);
       setShowTimeOverDialog(true);
       return;
     }
-    const interval = setInterval(() => {
-      setRemainingTime((prev) => prev - 1);
-    }, 1000);
+    const interval = setInterval(
+      () => setRemainingTime((prev) => prev - 1),
+      1000
+    );
     return () => clearInterval(interval);
   }, [remainingTime]);
 
-  // ✅ Format timer as MM:SS
   const formatTime = (sec: number) => {
     const m = Math.floor(sec / 60);
     const s = sec % 60;
     return `${m}:${s.toString().padStart(2, "0")}`;
   };
 
-  // ✅ Handle Next Question or Finish
   const handleNext = () => {
     if (currentIndex < questions.length - 1) {
       setCurrentIndex((prev) => prev + 1);
-      setSelectedOption(null);
     } else {
       handleFinish();
     }
   };
 
-  // ✅ Loading / Empty state
-  if (questionLoading)
-    return (
-      <LoadingState />
-    );
+  const handlePrev = () => {
+    if (currentIndex > 0) setCurrentIndex((prev) => prev - 1);
+  };
+
+  if (questionLoading) return <LoadingState />;
 
   if (!questions.length)
     return (
@@ -118,88 +120,148 @@ export default function StartQuiz() {
     );
 
   const currentQuestion = questions[currentIndex];
+  const isLastQuestion = currentIndex === questions.length - 1;
+  // Progress %
+  const progress = Math.round(((currentIndex + 1) / questions.length) * 100);
+  // Time warning: red when < 1 min
+  const timeWarning = remainingTime <= 60;
 
   return (
     <div className="max-w-3xl mx-auto p-6">
-      {/* Timer */}
-      <div className="flex justify-between items-center mb-6">
-        <h2 className="text-xl font-semibold">
-          Question {currentIndex + 1} / {questions.length}
-        </h2>
-        <span className="text-red-600 font-mono text-lg">
+      {/* ── Header ── */}
+      <div className="flex justify-between items-center mb-4">
+        <div>
+          <span className="text-sm text-gray-500">
+            Question {currentIndex + 1} of {questions.length}
+          </span>
+          <div className="w-48 h-2 bg-gray-200 rounded-full mt-1">
+            <div
+              className="h-2 bg-blue-500 rounded-full transition-all"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+        </div>
+        <span
+          className={`font-mono text-lg font-semibold px-3 py-1 rounded-lg ${
+            timeWarning
+              ? "bg-red-100 text-red-600 animate-pulse"
+              : "bg-gray-100 text-gray-700"
+          }`}
+        >
           ⏱ {formatTime(remainingTime)}
         </span>
       </div>
 
-      {/* Question */}
-      <div className="mb-4">
-        <h3 className="text-lg font-medium text-gray-800">
+      {/* ── Question ── */}
+      <div className="bg-white border rounded-xl p-5 shadow-sm mb-5">
+        <p className="text-lg font-semibold text-gray-800 mb-4">
           {currentQuestion.questionText}
-        </h3>
-      </div>
+        </p>
 
-      {/* Options */}
-      <div className="space-y-2">
-        {currentQuestion.options.map((opt: any, idx: number) => (
-          <label
-            key={idx}
-            className={`block border rounded-lg p-3 cursor-pointer transition ${
-              selectedOption === opt._id
-                ? "border-blue-500 bg-blue-50"
-                : "border-gray-300 hover:border-blue-400"
-            }`}
-          >
-            <input
-              type="radio"
-              name={`option-${currentQuestion._id}`}
-              value={opt._id}
-              checked={selectedOption === opt._id}
-              onChange={() => handleOptionSelect(currentQuestion._id, opt._id)}
-              disabled={isTimeOver}
+        {/* Question image */}
+        {currentQuestion.image && (
+          <div className="relative w-full h-56 rounded-lg overflow-hidden border mb-4 bg-gray-50">
+            <Image
+              src={currentQuestion.image}
+              alt="Question"
+              fill
+              className="object-contain"
             />
-            {opt.text}
-          </label>
-        ))}
+          </div>
+        )}
+
+        {/* ── Options ── */}
+        <div className="space-y-3">
+          {currentQuestion.options.map((opt: any) => {
+            const isSelected = selectedOption === opt._id;
+
+            return (
+              <button
+                key={opt._id}
+                type="button"
+                disabled={isTimeOver}
+                onClick={() =>
+                  handleOptionSelect(currentQuestion._id, opt._id)
+                }
+                className={`w-full text-left border rounded-xl p-3 transition-all flex items-center gap-3 ${
+                  isSelected
+                    ? "border-blue-500 bg-blue-50 ring-2 ring-blue-200"
+                    : "border-gray-200 hover:border-blue-300 hover:bg-gray-50"
+                } ${isTimeOver ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
+              >
+                {/* Option letter */}
+                <span
+                  className={`w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold shrink-0 ${
+                    isSelected
+                      ? "bg-blue-500 text-white"
+                      : "bg-gray-100 text-gray-500"
+                  }`}
+                >
+                  {String.fromCharCode(65 + currentQuestion.options.indexOf(opt))}
+                </span>
+
+                {/* Option content: image OR text */}
+                {opt.image ? (
+                  <div className="relative w-24 h-16 rounded overflow-hidden border bg-white shrink-0">
+                    <Image
+                      src={opt.image}
+                      alt={`Option ${String.fromCharCode(65 + currentQuestion.options.indexOf(opt))}`}
+                      fill
+                      className="object-contain"
+                    />
+                  </div>
+                ) : (
+                  <span className="text-sm text-gray-700">{opt.text}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Next Button (hidden when time over) */}
-     {!isTimeOver && (
-        <div className="mt-6 text-right">
-          {
-              currentIndex === questions.length - 1 ? (<Button   onClick={handleNext}
-            disabled={!selectedOption || remainingTime === 0}
-            className={`px-6 py-2 ${
-              !selectedOption
-                ? "opacity-50 cursor-not-allowed"
-                : "hover:bg-blue-600"
-            }`}>
-                  {submitting ? "submitting..." : "Finish & Submit"}
-              </Button>) : (<Button  onClick={handleNext}
-            disabled={!selectedOption || remainingTime === 0}
-            className={`px-6 py-2 ${
-              !selectedOption
-                ? "opacity-50 cursor-not-allowed"
-                : "hover:bg-blue-600"
-            }`}>Next</Button>)
-          }
+      {/* ── Navigation ── */}
+      {!isTimeOver && (
+        <div className="flex justify-between items-center">
+          <Button
+            variant="outline"
+            onClick={handlePrev}
+            disabled={currentIndex === 0}
+          >
+            ← Previous
+          </Button>
+
+          <span className="text-sm text-gray-400">
+            {userAnswers.length} / {questions.length} answered
+          </span>
+
+          <Button
+            onClick={handleNext}
+            disabled={!selectedOption}
+            className={!selectedOption ? "opacity-50 cursor-not-allowed" : ""}
+          >
+            {isLastQuestion
+              ? submitting
+                ? "Submitting..."
+                : "Finish & Submit"
+              : "Next →"}
+          </Button>
         </div>
       )}
 
-      {/* ⏰ Time Over Dialog */}
+      {/* ── Time Over Dialog ── */}
       <Dialog open={showTimeOverDialog} onOpenChange={setShowTimeOverDialog}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Time’s Up!</DialogTitle>
+            <DialogTitle>⏰ Time's Up!</DialogTitle>
           </DialogHeader>
-          <p className="text-gray-600 mb-4">
-            Your quiz time has expired. Please click the button below to finish
-            and submit your answers.
+          <p className="text-gray-600">
+            Your quiz time has expired. Click below to submit your answers.
           </p>
           <DialogFooter>
             <Button
               onClick={handleFinish}
               disabled={submitting}
-              className="bg-red-600 hover:bg-red-700"
+              className="bg-red-600 hover:bg-red-700 w-full"
             >
               {submitting ? "Submitting..." : "Finish & Submit"}
             </Button>

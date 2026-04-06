@@ -1,16 +1,18 @@
 import { baseApi } from "@/redux/api/baseApi";
-import { QuestionResponse, QuizAttemptResponse, QuizResponse } from "./quizTypes";
-
+import {
+  QuestionResponse,
+  QuizAttemptResponse,
+  QuizResponse,
+} from "./quizTypes";
 
 export const quizApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    // ✅ Get quizzes by multiple categoryIds
+    // Get published quizzes by categoryIds
     getQuizzesByCategory: builder.query<QuizResponse, string[]>({
       query: (categoryIds) => {
-        // Handle array or string input
-        const queryParam =
-          Array.isArray(categoryIds) ? categoryIds.join(",") : categoryIds;
-
+        const queryParam = Array.isArray(categoryIds)
+          ? categoryIds.join(",")
+          : categoryIds;
         return {
           url: `/quiz/category?categoryIds=${queryParam}`,
           method: "GET",
@@ -19,35 +21,40 @@ export const quizApi = baseApi.injectEndpoints({
       providesTags: ["Quiz"],
     }),
 
+    // Get all attempts for the current user (multiple per quiz allowed)
     getUserQuizAttempts: builder.query<QuizAttemptResponse, void>({
-        query: () => "/quiz/attempts",
-        providesTags: ["Quiz"]
+      query: () => "/quiz/attempts",
+      providesTags: ["Quiz"],
     }),
 
+    // Get all attempts for a specific quiz (returns array — multiple attempts)
+    getUserQuizAttemptByQuizId: builder.query<{ data: any[] }, string>({
+      query: (quizId) => `/quiz/attempt/${quizId}`,
+      providesTags: ["Quiz"],
+    }),
+
+    // Get quiz questions (includes image + explanation fields)
     getQuizQuestions: builder.query<QuestionResponse, string>({
-        query: (quizId) => `/quiz/questions/${quizId}`,
-        providesTags: ["Quiz"]
+      query: (quizId) => `/quiz/questions/${quizId}`,
+      providesTags: ["Quiz"],
     }),
 
-
+    // Submit a quiz attempt
     submitQuizAttempt: builder.mutation({
-       query: (data) => ({
+      query: (data) => ({
         url: `/quiz/quizzes/${data.quizId}/attempt`,
         method: "POST",
-        body: data
+        body: data,
       }),
-      invalidatesTags: ["Quiz"]
+      invalidatesTags: ["Quiz"],
     }),
-
-    getUserQuizAttemptByQuizId: builder.query({
-        query: (quizId) => `/quiz/attempt/${quizId}`,
-        providesTags: ["Quiz"]
-    })
-
-
-
-
   }),
 });
 
-export const { useGetQuizzesByCategoryQuery, useGetUserQuizAttemptsQuery, useGetUserQuizAttemptByQuizIdQuery, useGetQuizQuestionsQuery, useSubmitQuizAttemptMutation } = quizApi;
+export const {
+  useGetQuizzesByCategoryQuery,
+  useGetUserQuizAttemptsQuery,
+  useGetUserQuizAttemptByQuizIdQuery,
+  useGetQuizQuestionsQuery,
+  useSubmitQuizAttemptMutation,
+} = quizApi;

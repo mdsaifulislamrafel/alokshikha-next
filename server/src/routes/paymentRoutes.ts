@@ -7,6 +7,8 @@ import {
   getPaymentsByStatus,
   getPaymentByUserId,
   getPdfPaymentsForInstructor,
+  updatePaymentDetails,
+  deletePayment,
 } from "../controllers/paymentController";
 import verifyToken from "../middleware/verifyToken";
 
@@ -23,6 +25,8 @@ router.get("/item-type", getPaymentsByItemType);
 router.get("/status", verifyToken, getPaymentsByStatus);
 router.get("/instructor", verifyToken, getPdfPaymentsForInstructor)
 router.get("/:id",verifyToken, getPaymentByUserId);
+router.patch("/:id/details", updatePaymentDetails);
+router.delete("/:id", deletePayment);
 
 router
   .route("/:id/status")

@@ -1,5 +1,10 @@
 import { baseApi } from "@/redux/api/baseApi";
-import { ApiResponse, CreatePaymentPayload, IPayment, ItemTypeResponse } from "./paymentTypes";
+import {
+  ApiResponse,
+  CreatePaymentPayload,
+  IPayment,
+  ItemTypeResponse,
+} from "./paymentTypes";
 
 const paymentApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -23,7 +28,10 @@ const paymentApi = baseApi.injectEndpoints({
     }),
 
     // ✅ Get Payments by item type (admin or user-specific depending on backend logic)
-    getPaymentsByItemType: builder.query<ItemTypeResponse, { itemType: string; page: number; search?: string; filterDate?: string }>({
+    getPaymentsByItemType: builder.query<
+      ItemTypeResponse,
+      { itemType: string; page: number; search?: string; filterDate?: string }
+    >({
       query: ({ itemType, page, search = "", filterDate = "" }) => ({
         url: `/payment/item-type?itemType=${itemType}&page=${page}&search=${search}&limit=10&filterDate=${filterDate}`,
         method: "GET",
@@ -56,18 +64,38 @@ const paymentApi = baseApi.injectEndpoints({
       providesTags: ["Payment"],
     }),
 
-   
-
-    updateOrderStatus: builder.mutation<void, {id: string; status: string}>({
-        query: ({id, status}) => ({
-            url: `/payment/${id}/status`,
-            method: "PATCH",
-            body: {status}
-        }),
-        invalidatesTags: ["Payment"]
+    updatePaymentDetails: builder.mutation<
+      void,
+      {
+        id: string;
+        paymentMethod?: string;
+        transactionId?: string;
+        paymentNumber?: string;
+      }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/payment/${id}/details`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: ["Payment"],
+    }),
+    deletePayment: builder.mutation<void, string>({
+      query: (id) => ({
+        url: `/payment/${id}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["Payment"],
     }),
 
-
+    updateOrderStatus: builder.mutation<void, { id: string; status: string }>({
+      query: ({ id, status }) => ({
+        url: `/payment/${id}/status`,
+        method: "PATCH",
+        body: { status },
+      }),
+      invalidatesTags: ["Payment"],
+    }),
   }),
 });
 
@@ -78,7 +106,10 @@ export const {
   useGetPaymentByIdQuery,
   useGetPaymentByStatusQuery,
   useGetPdfPaymentsByInstructorQuery,
-  useUpdateOrderStatusMutation
+  useUpdateOrderStatusMutation,
+  useUpdatePaymentDetailsMutation,
+  useDeletePaymentMutation,
 } = paymentApi;
 
-export default paymentApi;
+// export defaPaymentDetailsMutation,
+//   useUpdateult paymentApi;

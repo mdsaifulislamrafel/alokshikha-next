@@ -331,3 +331,52 @@ export const updatePaymentStatus = async (
     res.status(500).json({ error: "Failed to update payment status" });
   }
 };
+
+
+export const updatePaymentDetails = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const { paymentMethod, transactionId, paymentNumber } = req.body;
+
+    const payment = await Payment.findById(id);
+    if (!payment) {
+      res.status(404).json({ error: "Payment not found" });
+      return;
+    }
+
+    if (paymentMethod !== undefined) payment.paymentMethod = paymentMethod;
+    if (transactionId !== undefined) payment.transactionId = transactionId;
+    if (paymentNumber !== undefined) payment.set("paymentNumber", paymentNumber);
+
+    await payment.save();
+
+    res.status(200).json({
+      message: "Payment details updated successfully",
+      data: payment,
+    });
+  } catch (error) {
+    console.error("Error updating payment details:", error);
+    res.status(500).json({ error: "Failed to update payment details" });
+  }
+};
+
+export const deletePayment = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const payment = await Payment.findByIdAndDelete(id);
+    if (!payment) {
+      res.status(404).json({ error: "Payment not found" });
+      return;
+    }
+    res.status(200).json({ message: "Payment deleted successfully" });
+  } catch (error) {
+    console.error("Error deleting payment:", error);
+    res.status(500).json({ error: "Failed to delete payment" });
+  }
+};

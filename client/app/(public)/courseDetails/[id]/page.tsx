@@ -221,16 +221,16 @@ export default function CourseDetails() {
 
   
   const handleBuyClick = (
-    e: React.MouseEvent<HTMLAnchorElement, MouseEvent>,
-    pdfId: string,
-    price: number
-  ) => {
-    if (!user) {
-      e.preventDefault(); // stop Link navigation
-      const redirectUrl = `/payment?type=pdf&id=${pdfId}&price=${price}`;
-      router.push(`/auth/login?redirect=${encodeURIComponent(redirectUrl)}`);
-    }
-  };
+  e: React.MouseEvent<HTMLAnchorElement, MouseEvent>,
+  courseId: string,
+  price: number
+) => {
+  if (!user) {
+    e.preventDefault();
+    const redirectUrl = `/payment?type=course&id=${courseId}&price=${price}`; // ✅ "course" ঠিক করা হয়েছে
+    router.push(`/auth/login?redirect=${encodeURIComponent(redirectUrl)}`);
+  }
+};
 
   if (filtersLoading) {
     return (

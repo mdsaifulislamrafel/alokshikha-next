@@ -256,14 +256,10 @@ export const getUserAttemptByQuizId = catchAsync(
   }
 );
 
-// ======================= GET ADMIN QUIZZES (all — draft + published) =======================
+// ======================= GET ADMIN QUIZZES (all admins see all quizzes) =======================
 export const getAdminQuizzes = catchAsync(async (req: Request, res: Response) => {
-  const userId = (req as any).user._id;
-
-  // Admin sees both draft and published quizzes
-  const quizzes = await Quiz.find({ createdBy: userId }).populate(
-    "createdBy categoryId"
-  );
+  // ← createdBy filter সরানো হয়েছে — সব admin সব quiz দেখতে পাবে
+  const quizzes = await Quiz.find().populate("createdBy categoryId");
 
   sendResponse(res, {
     statusCode: 200,

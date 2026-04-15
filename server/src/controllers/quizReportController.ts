@@ -11,17 +11,15 @@ import AppError from "../utils/AppError";
 // GET /quiz/report/overview
 // All quizzes with attempt stats (attempt count, avg score, pass rate)
 // ─────────────────────────────────────────────────────────────────────────────
+// GET /quiz/report/overview
 export const getQuizOverview = catchAsync(async (req: Request, res: Response) => {
-  const adminId = (req as any).user._id;
-
-  // Admin sees only their own quizzes
-  const quizzes = await Quiz.find({ createdBy: adminId })
+  // ← adminId filter সরানো — সব quiz দেখাবে
+  const quizzes = await Quiz.find()
     .populate("categoryId", "name")
     .lean();
 
   const quizIds = quizzes.map((q) => q._id);
 
-  // Aggregate attempt stats per quiz
   const stats = await Attempt.aggregate([
     { $match: { quizId: { $in: quizIds } } },
     {
@@ -35,7 +33,6 @@ export const getQuizOverview = catchAsync(async (req: Request, res: Response) =>
     },
   ]);
 
-  // Get total questions per quiz for pass-rate calculation
   const questionCounts = await Question.aggregate([
     { $match: { quizId: { $in: quizIds } } },
     { $group: { _id: "$quizId", total: { $sum: 1 } } },

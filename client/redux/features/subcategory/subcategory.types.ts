@@ -11,15 +11,7 @@ export interface ISubcategory {
   updatedAt: string;
 
 }
-// export interface ISubcategory {
-//   _id: string;
-//   name: string;
-//   description: string;
-//   category: ICategory;
-//   videos?: string[];
-//   createdAt: string;
-//   updatedAt: string;
-// }
+
 
 export interface SubcategoryInput {
   name: string;

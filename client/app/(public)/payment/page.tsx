@@ -9,7 +9,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import {
   getAllDivisions,
@@ -26,6 +26,12 @@ import { z } from "zod";
 import toast from "react-hot-toast";
 import LoadingState from "@/components/shared/LoadingState";
 import { HandCoins } from "lucide-react";
+import {
+  gtmSelectPaymentMethod,
+  gtmSubmitPayment,
+  gtmPurchaseSuccess,
+  gtmPurchaseFailed,
+} from "@/lib/gtm";
 
 // ✅ Dynamic Zod Schema
 const getPaymentFormSchema = (type: string | null, method: string) =>
@@ -40,7 +46,7 @@ const getPaymentFormSchema = (type: string | null, method: string) =>
       city: z.string().optional(),
       phone: z
         .string()
-        .regex(/^01[3-9]\d{8}$/, "মোবাইল নাম্বার সঠিক নয়")
+        .regex(/^01[3-9]\d{8}$/, "মোবাইল নাম্বার সঠিক নয়")
         .optional(),
     })
     .superRefine((data, ctx) => {
@@ -50,35 +56,15 @@ const getPaymentFormSchema = (type: string | null, method: string) =>
 
       if (isBook) {
         if (!data.address)
-          ctx.addIssue({
-            code: "custom",
-            path: ["address"],
-            message: "ঠিকানা প্রয়োজন",
-          });
+          ctx.addIssue({ code: "custom", path: ["address"], message: "ঠিকানা প্রয়োজন" });
         if (!data.division)
-          ctx.addIssue({
-            code: "custom",
-            path: ["division"],
-            message: "বিভাগ প্রয়োজন",
-          });
+          ctx.addIssue({ code: "custom", path: ["division"], message: "বিভাগ প্রয়োজন" });
         if (!data.district)
-          ctx.addIssue({
-            code: "custom",
-            path: ["district"],
-            message: "জেলা প্রয়োজন",
-          });
+          ctx.addIssue({ code: "custom", path: ["district"], message: "জেলা প্রয়োজন" });
         if (!data.city)
-          ctx.addIssue({
-            code: "custom",
-            path: ["city"],
-            message: "শহর/উপজেলা প্রয়োজন",
-          });
+          ctx.addIssue({ code: "custom", path: ["city"], message: "শহর/উপজেলা প্রয়োজন" });
         if (!data.phone)
-          ctx.addIssue({
-            code: "custom",
-            path: ["phone"],
-            message: "মোবাইল নাম্বার প্রয়োজন",
-          });
+          ctx.addIssue({ code: "custom", path: ["phone"], message: "মোবাইল নাম্বার প্রয়োজন" });
       }
 
       if (!isCash) {
@@ -87,20 +73,19 @@ const getPaymentFormSchema = (type: string | null, method: string) =>
             ctx.addIssue({
               code: "custom",
               path: ["bankAccountNumber"],
-              message: "ব্যাংক একাউন্ট নাম্বার প্রয়োজন",
+              message: "ব্যাংক একাউন্ট নাম্বার প্রয়োজন",
             });
         } else {
           if (!data.paymentNumber)
             ctx.addIssue({
               code: "custom",
               path: ["paymentNumber"],
-              message: "পেমেন্ট নাম্বার প্রয়োজন",
+              message: "পেমেন্ট নাম্বার প্রয়োজন",
             });
         }
       }
     });
 
-// ✅ Payment Methods + Instructions
 const paymentMethods = [
   {
     id: "bkash",
@@ -111,8 +96,8 @@ const paymentMethods = [
     borderColor: "border-pink-400",
     darkBorderColor: "dark:border-pink-800",
     instructions: `
-bKash পেমেন্ট করার নিয়ম:
-1. *247# ডায়াল করুন
+bKash পেমেন্ট করার নিয়ম:
+1. *247# ডায়াল করুন
 2. Send Money অপশন সিলেক্ট করুন
 3. নাম্বার: 01819271307
 4. রেফারেন্স হিসেবে আপনার নাম লিখুন
@@ -128,47 +113,14 @@ bKash পেমেন্ট করার নিয়ম:
     borderColor: "border-orange-400",
     darkBorderColor: "dark:border-orange-800",
     instructions: `
-Nagad পেমেন্ট করার নিয়ম:
-1. *167# ডায়াল করুন
+Nagad পেমেন্ট করার নিয়ম:
+1. *167# ডায়াল করুন
 2. "Send Money" অপশন সিলেক্ট করুন
 3. নাম্বার: 01819271307
 4. রেফারেন্স হিসেবে আপনার নাম লিখুন
 5. পেমেন্ট শেষে ট্রানজেকশন আইডি দিন।
 `,
   },
-  //   {
-  //     id: "rocket",
-  //     name: "রকেট (Rocket)",
-  //     icon: "🚀",
-  //     color: "bg-purple-500",
-  //     lightColor: "bg-purple-50",
-  //     borderColor: "border-purple-400",
-  //     darkBorderColor: "dark:border-purple-800",
-  //     instructions: `
-  // Rocket পেমেন্ট করার নিয়ম:
-  // 1. *322# ডায়াল করুন
-  // 2. "Payment" অপশন সিলেক্ট করুন
-  // 3. মার্চেন্ট নাম্বার: 01712345678
-  // 4. রেফারেন্স হিসেবে আপনার নাম লিখুন
-  // 5. পেমেন্ট শেষে ট্রানজেকশন আইডি দিন।
-  // `,
-  //   },
-  //   {
-  //     id: "bank",
-  //     name: "ব্যাংক ট্রান্সফার (Bank)",
-  //     icon: "🏦",
-  //     color: "bg-blue-500",
-  //     lightColor: "bg-blue-50",
-  //     borderColor: "border-blue-400",
-  //     darkBorderColor: "dark:border-blue-800",
-  //     instructions: `
-  // ব্যাংক ট্রান্সফার করার নিয়ম:
-  // 1. ব্যাংক: Dutch-Bangla Bank Limited (DBBL)
-  // 2. একাউন্ট নাম: Tech Solutions Ltd
-  // 3. একাউন্ট নাম্বার: 1234567890123
-  // 4. পেমেন্ট সম্পন্ন হলে রেফারেন্স নাম্বার দিন।
-  // `,
-  //   },
 ];
 
 export default function Payment() {
@@ -183,8 +135,7 @@ export default function Payment() {
   const [district, setDistrict] = useState("");
   const [city, setCity] = useState("");
 
-  const { data: shippingFeeRes, isLoading: loadingFee } =
-    useGetShippingFeeQuery();
+  const { data: shippingFeeRes, isLoading: loadingFee } = useGetShippingFeeQuery();
   const defaultFee = { shippingFee: 60, shippingFeeOutside: 120 };
   const shippingFee = shippingFeeRes?.data || defaultFee;
 
@@ -199,8 +150,9 @@ export default function Payment() {
 
   const schema = useMemo(
     () => getPaymentFormSchema(type, paymentMethod),
-    [type, paymentMethod],
+    [type, paymentMethod]
   );
+
   const {
     register,
     handleSubmit,
@@ -210,6 +162,16 @@ export default function Payment() {
   } = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema) });
 
   const [createPayment, { isLoading: creating }] = useCreatePaymentMutation();
+
+  // ✅ GTM: পেমেন্ট মেথড পরিবর্তনে dataLayer push
+  const handlePaymentMethodChange = (method: string) => {
+    setPaymentMethod(method);
+    gtmSelectPaymentMethod({
+      method,
+      itemType: type || "",
+      price: total,
+    });
+  };
 
   const onSubmit = async (data: z.infer<typeof schema>) => {
     try {
@@ -229,7 +191,6 @@ export default function Payment() {
         } else {
           payload.paymentNumber = data.paymentNumber;
         }
-
         if (data.transactionId) payload.transactionId = data.transactionId;
       }
 
@@ -242,12 +203,38 @@ export default function Payment() {
           phone: data.phone!,
         };
       }
-      console.log(payload);
+
+      // ✅ GTM: পেমেন্ট সাবমিট ট্র্যাক
+      gtmSubmitPayment({
+        method: paymentMethod,
+        itemId: id,
+        itemType: type,
+        price: total,
+        shippingFee: deliveryFee,
+      });
+
       await createPayment(payload).unwrap();
+
+      // ✅ GTM: পেমেন্ট সফল ট্র্যাক
+      gtmPurchaseSuccess({
+        method: paymentMethod,
+        itemId: id,
+        itemType: type,
+        total,
+      });
+
       toast.success("Payment successful!");
       reset();
       router.push("/");
     } catch (error: any) {
+      // ✅ GTM: পেমেন্ট ফেইল ট্র্যাক
+      gtmPurchaseFailed({
+        method: paymentMethod,
+        itemId: id || "",
+        itemType: type || "",
+        errorMessage: error?.data?.message || "Payment failed",
+      });
+
       toast.error(error?.data?.message || "Payment failed. Please try again.");
     }
   };
@@ -272,17 +259,14 @@ export default function Payment() {
             <span className="text-xl font-bold text-amber-900 dark:text-amber-200 mt-1">
               01819271307
             </span>
-
             <span className="font-bold my-2 text-cyan-400 text-md">
               মোট টাকার পরিমান : <span className="text-2xl">৳ {total}</span>
             </span>
-
             {type === "book" && (
               <span className="font-bold my-2 text-cyan-400 text-sm">
                 *শিপিং চার্জ : <span>৳ {deliveryFee}</span>
               </span>
             )}
-
             <span className="text-sm text-amber-700 dark:text-amber-400 mt-2">
               পেমেন্ট করার আগে এই নাম্বারে কল করে নিশ্চিত করুন।
             </span>
@@ -294,7 +278,8 @@ export default function Payment() {
           {paymentMethods.map((m) => (
             <button
               key={m.id}
-              onClick={() => setPaymentMethod(m.id)}
+              // ✅ GTM: handlePaymentMethodChange ব্যবহার করা হয়েছে
+              onClick={() => handlePaymentMethodChange(m.id)}
               type="button"
               className={`flex flex-col items-center justify-center border rounded-lg p-3 transition-all duration-200 ${
                 paymentMethod === m.id
@@ -308,7 +293,8 @@ export default function Payment() {
           ))}
           {type === "book" && (
             <button
-              onClick={() => setPaymentMethod("cash")}
+              // ✅ GTM: handlePaymentMethodChange ব্যবহার করা হয়েছে
+              onClick={() => handlePaymentMethodChange("cash")}
               type="button"
               className={`flex flex-col items-center justify-center border rounded-lg p-3 transition-all duration-200 ${
                 paymentMethod === "cash"
@@ -340,7 +326,6 @@ export default function Payment() {
 
         {/* Form */}
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          {/* Payment Number / Bank Account */}
           {paymentMethod !== "cash" && (
             <>
               <div>
@@ -351,9 +336,7 @@ export default function Payment() {
                 </Label>
                 <Input
                   {...register(
-                    paymentMethod === "bank"
-                      ? "bankAccountNumber"
-                      : "paymentNumber",
+                    paymentMethod === "bank" ? "bankAccountNumber" : "paymentNumber"
                   )}
                   placeholder={
                     paymentMethod === "bank"
@@ -362,11 +345,9 @@ export default function Payment() {
                   }
                 />
                 <p className="text-red-500 text-sm">
-                  {errors.bankAccountNumber?.message ||
-                    errors.paymentNumber?.message}
+                  {errors.bankAccountNumber?.message || errors.paymentNumber?.message}
                 </p>
               </div>
-
               <div>
                 <Label>
                   {paymentMethod === "bank"
@@ -378,7 +359,6 @@ export default function Payment() {
             </>
           )}
 
-          {/* Shipping Info (if book) */}
           {type === "book" && (
             <>
               <div>
@@ -402,9 +382,7 @@ export default function Payment() {
                     ))}
                   </SelectContent>
                 </Select>
-                <p className="text-red-500 text-sm">
-                  {errors.division?.message}
-                </p>
+                <p className="text-red-500 text-sm">{errors.division?.message}</p>
               </div>
 
               <div>
@@ -428,9 +406,7 @@ export default function Payment() {
                     ))}
                   </SelectContent>
                 </Select>
-                <p className="text-red-500 text-sm">
-                  {errors.district?.message}
-                </p>
+                <p className="text-red-500 text-sm">{errors.district?.message}</p>
               </div>
 
               <div>
@@ -458,13 +434,8 @@ export default function Payment() {
 
               <div>
                 <Label>ঠিকানা *</Label>
-                <Textarea
-                  {...register("address")}
-                  placeholder="সম্পূর্ণ ঠিকানা"
-                />
-                <p className="text-red-500 text-sm">
-                  {errors.address?.message}
-                </p>
+                <Textarea {...register("address")} placeholder="সম্পূর্ণ ঠিকানা" />
+                <p className="text-red-500 text-sm">{errors.address?.message}</p>
               </div>
 
               <div>

@@ -7,20 +7,17 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { 
-  Lock, 
-  Play, 
-  Clock, 
+import {
+  Lock,
+  Play,
+  Clock,
   AlertTriangle,
   Loader2,
   RotateCcw,
-  ShoppingCart,
   BookOpen,
   Video as VideoIcon,
   ArrowLeft,
   ChevronRight,
-  Youtube,
-  Upload
 } from "lucide-react";
 import { useGetVideoPlaybackInfoQuery } from "@/redux/features/video/videoApi";
 import { useGetFiltersQuery } from "@/redux/features/filter/filterApi";
@@ -29,20 +26,25 @@ import { IFilter } from "@/redux/features/filter/filterTypes";
 import { ISubcategory } from "@/redux/features/subcategory/subcategory.types";
 import { Video, PlaybackInfo } from "@/redux/features/video/video.type";
 import { useAppSelector } from "@/redux/hooks";
+import {
+  gtmViewCourseDetail,
+  gtmSelectVideo,
+  gtmBeginCheckout,
+  gtmRelatedCourseClick,
+} from "@/lib/gtm";
 
-// ✅ Type guard to check if video is populated
+// ✅ Type guard
 const isVideoObject = (video: string | Video): video is Video => {
-  return typeof video === 'object' && video !== null && '_id' in video;
+  return typeof video === "object" && video !== null && "_id" in video;
 };
 
-// ✅ Extract YouTube video ID from URL
+// ✅ YouTube ID extract
 const extractYouTubeId = (url: string): string | null => {
   if (!url) return null;
   const patterns = [
     /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([^&\n?#]+)/,
-    /^([a-zA-Z0-9_-]{11})$/
+    /^([a-zA-Z0-9_-]{11})$/,
   ];
-  
   for (const pattern of patterns) {
     const match = url.match(pattern);
     if (match) return match[1];
@@ -53,157 +55,148 @@ const extractYouTubeId = (url: string): string | null => {
 export default function CourseDetails() {
   const params = useParams();
   const courseId = params?.id as string;
-
   const router = useRouter();
 
   const [selectedVideo, setSelectedVideo] = useState<Video | null>(null);
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>("");
 
-   const {user} = useAppSelector((state) => state.auth);
+  const { user } = useAppSelector((state) => state.auth);
 
-  // ✅ Filter API ব্যবহার করুন
-  const { data: filtersResponse, isLoading: filtersLoading, isError } = useGetFiltersQuery();
+  const {
+    data: filtersResponse,
+    isLoading: filtersLoading,
+    isError,
+  } = useGetFiltersQuery();
 
-  // ✅ Filter থেকে specific course খুঁজে বের করুন
   const courseData: ICategory | null = useMemo(() => {
     if (!filtersResponse?.data) return null;
-    
     const allFilters: IFilter[] = filtersResponse.data;
     for (const filter of allFilters) {
-      const foundCourse = filter.categories?.find((cat: ICategory) => cat._id === courseId);
-      if (foundCourse) {
-        return foundCourse;
-      }
+      const foundCourse = filter.categories?.find(
+        (cat: ICategory) => cat._id === courseId
+      );
+      if (foundCourse) return foundCourse;
     }
     return null;
   }, [filtersResponse, courseId]);
 
-  // ✅ রিলেটেড কোর্স খুঁজে বের করুন (same filter, different course)
   const relatedCourses: ICategory[] = useMemo(() => {
     if (!filtersResponse?.data || !courseData) return [];
-    
     const allFilters: IFilter[] = filtersResponse.data;
-    
-    // যে filter এ current course আছে সেটা খুঁজুন
-    const currentFilter = allFilters.find(filter => 
+    const currentFilter = allFilters.find((filter) =>
       filter.categories?.some((cat: ICategory) => cat._id === courseId)
     );
-    
     if (!currentFilter || !currentFilter.categories) return [];
-    
-    // current course বাদে বাকি courses return করুন (max 3)
     return currentFilter.categories
       .filter((cat: ICategory) => cat._id !== courseId)
       .slice(0, 3);
   }, [filtersResponse, courseId, courseData]);
 
-  // Set first video as selected when course loads
+  // ✅ GTM: কোর্স ডিটেইলস পেজ ভিউ
   useEffect(() => {
-    if (!courseData?.subcategories || courseData.subcategories.length === 0) return;
-    
+    if (!courseData) return;
+    gtmViewCourseDetail({
+      courseId: courseData._id,
+      courseName: courseData.name,
+      price: courseData.price,
+      totalVideos: getTotalVideos(),
+      totalChapters: courseData.subcategories?.length || 0,
+    });
+  }, [courseData]);
+
+  useEffect(() => {
+    if (!courseData?.subcategories || courseData.subcategories.length === 0)
+      return;
     const firstSubcategory = courseData.subcategories[0];
     setSelectedSubcategory(firstSubcategory._id);
-    
-    if (!firstSubcategory.videos || firstSubcategory.videos.length === 0) return;
-    
+    if (!firstSubcategory.videos || firstSubcategory.videos.length === 0)
+      return;
     const firstVideoItem = firstSubcategory.videos[0];
     if (isVideoObject(firstVideoItem)) {
       setSelectedVideo(firstVideoItem);
     }
   }, [courseData]);
 
-  // Fetch video playback info for selected video (skip for YouTube videos)
-  const { 
-    data: playbackResponse, 
-    isLoading: playbackLoading, 
+  const {
+    data: playbackResponse,
+    isLoading: playbackLoading,
     isError: playbackError,
-    refetch: refetchPlayback
+    refetch: refetchPlayback,
   } = useGetVideoPlaybackInfoQuery(selectedVideo?._id || "", {
-    skip: !selectedVideo?._id || selectedVideo?.videoType === "youtube"
+    skip:
+      !selectedVideo?._id || selectedVideo?.videoType === "youtube",
   });
 
-  // ✅ Extract playback info with proper typing
   const playbackInfo: PlaybackInfo | undefined = useMemo(() => {
     if (!playbackResponse) return undefined;
-    
-    // Check if response has data property
-    if ('data' in playbackResponse && playbackResponse.data) {
+    if ("data" in playbackResponse && playbackResponse.data) {
       return playbackResponse.data as PlaybackInfo;
     }
-    
-    // Otherwise, check if response itself is PlaybackInfo
-    if ('otp' in playbackResponse && 'playbackInfo' in playbackResponse) {
+    if ("otp" in playbackResponse && "playbackInfo" in playbackResponse) {
       return playbackResponse as PlaybackInfo;
     }
-    
     return undefined;
   }, [playbackResponse]);
 
-  // ✅ Get YouTube embed URL
-  const youtubeEmbedUrl = selectedVideo?.videoType === "youtube" && selectedVideo?.youtubeUrl
-    ? `https://www.youtube.com/embed/${extractYouTubeId(selectedVideo.youtubeUrl)}`
-    : null;
+  const youtubeEmbedUrl =
+    selectedVideo?.videoType === "youtube" && selectedVideo?.youtubeUrl
+      ? `https://www.youtube.com/embed/${extractYouTubeId(selectedVideo.youtubeUrl)}`
+      : null;
 
   const formatDuration = (duration: number) => {
     if (!duration) return "0:00";
     const minutes = Math.floor(duration / 60);
     const seconds = duration % 60;
-    return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+    return `${minutes}:${seconds.toString().padStart(2, "0")}`;
   };
 
   const handleVideoSelect = (video: Video, subcategoryId: string) => {
-    if (!courseData?.subcategories || courseData.subcategories.length === 0) return;
-    
-    // ✅ শুধুমাত্র প্রথম মডিউলের প্রথম ভিডিও play করা যাবে
+    if (!courseData?.subcategories || courseData.subcategories.length === 0)
+      return;
     const firstSubcategory = courseData.subcategories[0];
-    
-    if (subcategoryId !== firstSubcategory._id) {
-      return; // অন্য মডিউলের ভিডিও lock
-    }
-    
-    if (!firstSubcategory.videos || firstSubcategory.videos.length === 0) return;
-    
+    if (subcategoryId !== firstSubcategory._id) return;
+    if (!firstSubcategory.videos || firstSubcategory.videos.length === 0)
+      return;
     const firstVideoItem = firstSubcategory.videos[0];
     const firstVideo = isVideoObject(firstVideoItem) ? firstVideoItem : null;
-    
     if (firstVideo && video._id === firstVideo._id) {
       setSelectedVideo(video);
       setSelectedSubcategory(subcategoryId);
+
+      // ✅ GTM: ভিডিও সিলেক্ট ট্র্যাক
+      gtmSelectVideo({
+        videoId: video._id,
+        videoTitle: video.title,
+        courseId: courseData._id,
+        courseName: courseData.name,
+        videoType: video.videoType,
+        isFree: true,
+      });
     }
   };
 
   const isVideoUnlocked = (video: Video, subcategoryId: string): boolean => {
-    if (!courseData?.subcategories || courseData.subcategories.length === 0) return false;
-    
-    // ✅ শুধুমাত্র প্রথম মডিউলের প্রথম ভিডিও unlock
+    if (!courseData?.subcategories || courseData.subcategories.length === 0)
+      return false;
     const firstSubcategory = courseData.subcategories[0];
-    
-    if (subcategoryId !== firstSubcategory._id) {
-      return false; // অন্য মডিউলের সব ভিডিও lock
-    }
-    
-    if (!firstSubcategory.videos || firstSubcategory.videos.length === 0) return false;
-    
+    if (subcategoryId !== firstSubcategory._id) return false;
+    if (!firstSubcategory.videos || firstSubcategory.videos.length === 0)
+      return false;
     const firstVideoItem = firstSubcategory.videos[0];
     const firstVideo = isVideoObject(firstVideoItem) ? firstVideoItem : null;
-    
     return firstVideo ? video._id === firstVideo._id : false;
   };
 
   const getTotalVideos = () => {
     if (!courseData || !courseData.subcategories) return 0;
-    
     return courseData.subcategories.reduce((total: number, sub: ISubcategory) => {
-      const videoCount = sub.videos ? sub.videos.length : 0;
-      return total + videoCount;
+      return total + (sub.videos ? sub.videos.length : 0);
     }, 0);
   };
 
   const getTotalDuration = () => {
     let totalSeconds = 0;
-    
     if (!courseData || !courseData.subcategories) return "0h 0m";
-    
     courseData.subcategories.forEach((sub: ISubcategory) => {
       if (sub.videos) {
         sub.videos.forEach((videoItem) => {
@@ -213,24 +206,39 @@ export default function CourseDetails() {
         });
       }
     });
-    
     const hours = Math.floor(totalSeconds / 3600);
     const minutes = Math.floor((totalSeconds % 3600) / 60);
     return `${hours}h ${minutes}m`;
   };
 
-  
+  // ✅ GTM: "এখনই কিনুন" ক্লিক
   const handleBuyClick = (
-  e: React.MouseEvent<HTMLAnchorElement, MouseEvent>,
-  courseId: string,
-  price: number
-) => {
-  if (!user) {
-    e.preventDefault();
-    const redirectUrl = `/payment?type=course&id=${courseId}&price=${price}`; // ✅ "course" ঠিক করা হয়েছে
-    router.push(`/auth/login?redirect=${encodeURIComponent(redirectUrl)}`);
-  }
-};
+    e: React.MouseEvent<HTMLAnchorElement, MouseEvent>,
+    courseId: string,
+    price: number
+  ) => {
+    gtmBeginCheckout({
+      courseId,
+      courseName: courseData?.name || "",
+      price,
+    });
+
+    if (!user) {
+      e.preventDefault();
+      const redirectUrl = `/payment?type=course&id=${courseId}&price=${price}`;
+      router.push(`/auth/login?redirect=${encodeURIComponent(redirectUrl)}`);
+    }
+  };
+
+  // ✅ GTM: রিলেটেড কোর্স ক্লিক
+  const handleRelatedCourseClick = (course: ICategory) => {
+    gtmRelatedCourseClick({
+      courseId: course._id,
+      courseName: course.name,
+      price: course.price,
+      fromCourseId: courseId,
+    });
+  };
 
   if (filtersLoading) {
     return (
@@ -268,12 +276,12 @@ export default function CourseDetails() {
     );
   }
 
-  const hasSubcategories = courseData && courseData.subcategories && courseData.subcategories.length > 0;
+  const hasSubcategories =
+    courseData && courseData.subcategories && courseData.subcategories.length > 0;
 
   return (
     <div className="bg-[#F3F8FE] min-h-screen">
       <div className="container mx-auto p-4 max-w-7xl">
-        {/* Back Button */}
         <Link href="/">
           <Button variant="ghost" className="mb-4">
             <ArrowLeft className="h-4 w-4 mr-2" />
@@ -282,7 +290,7 @@ export default function CourseDetails() {
         </Link>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Main Content - Video Player & Details */}
+          {/* Main Content */}
           <div className="lg:col-span-2 space-y-6">
             {/* Video Player */}
             <Card className="overflow-hidden">
@@ -291,11 +299,12 @@ export default function CourseDetails() {
                   <div className="flex flex-col items-center justify-center h-full text-white">
                     <VideoIcon className="h-16 w-16 mb-3 opacity-50" />
                     <p className="text-lg">
-                      {hasSubcategories ? "কোনো ভিডিও নির্বাচন করুন" : "এই কোর্সে কোনো ভিডিও নেই"}
+                      {hasSubcategories
+                        ? "কোনো ভিডিও নির্বাচন করুন"
+                        : "এই কোর্সে কোনো ভিডিও নেই"}
                     </p>
                   </div>
                 ) : selectedVideo.videoType === "youtube" ? (
-                  // ✅ YouTube Video Player
                   youtubeEmbedUrl ? (
                     <iframe
                       src={youtubeEmbedUrl}
@@ -329,7 +338,6 @@ export default function CourseDetails() {
                     </Button>
                   </div>
                 ) : playbackInfo?.otp && playbackInfo?.playbackInfo ? (
-                  // ✅ VdoCipher Video Player
                   <iframe
                     src={`https://player.vdocipher.com/v2/?otp=${playbackInfo.otp}&playbackInfo=${playbackInfo.playbackInfo}`}
                     style={{ border: 0, width: "100%", height: "100%" }}
@@ -346,7 +354,6 @@ export default function CourseDetails() {
               </div>
             </Card>
 
-            {/* Current Video Info */}
             {selectedVideo && (
               <Card>
                 <CardHeader>
@@ -362,7 +369,6 @@ export default function CourseDetails() {
               </Card>
             )}
 
-            {/* Course Description */}
             <Card>
               <CardHeader>
                 <CardTitle className="text-xl text-[#0E3166]">কোর্স সম্পর্কে</CardTitle>
@@ -372,13 +378,16 @@ export default function CourseDetails() {
                   <p className="text-gray-700 whitespace-pre-wrap leading-relaxed">
                     {courseData.description}
                   </p>
-                  
                   {courseData.searchTags && courseData.searchTags.length > 0 && (
                     <div className="pt-4 border-t">
                       <h4 className="text-sm font-semibold text-gray-900 mb-3">ট্যাগসমূহ</h4>
                       <div className="flex flex-wrap gap-2">
                         {courseData.searchTags.map((tag: string, index: number) => (
-                          <Badge key={index} variant="secondary" className="bg-[#0E3166]/10 text-[#0E3166] hover:bg-[#0E3166]/20">
+                          <Badge
+                            key={index}
+                            variant="secondary"
+                            className="bg-[#0E3166]/10 text-[#0E3166] hover:bg-[#0E3166]/20"
+                          >
                             {tag}
                           </Badge>
                         ))}
@@ -389,43 +398,43 @@ export default function CourseDetails() {
               </CardContent>
             </Card>
 
-            {/* ✅ Buy Course Card - Mobile Only (lg:hidden) */}
+            {/* Buy Card - Mobile */}
             <Card className="lg:hidden bg-gradient-to-br from-[#0E3166] to-[#1a4d8f] text-white">
               <CardContent className="p-6">
-                <img 
-                  src={courseData.image} 
+                <img
+                  src={courseData.image}
                   alt={courseData.name}
                   className="w-full h-40 object-cover rounded-lg mb-4"
                 />
                 <h3 className="text-2xl font-bold mb-2">{courseData.name}</h3>
                 <div className="text-3xl font-bold mb-4">৳{courseData.price}</div>
-                
                 <div className="space-y-2 mb-4 text-sm">
                   <div className="flex items-center gap-2">
                     <VideoIcon className="h-4 w-4" />
                     <span>{getTotalVideos()} টি ভিডিও</span>
                   </div>
-                  
                   <div className="flex items-center gap-2">
                     <BookOpen className="h-4 w-4" />
                     <span>{courseData.subcategories?.length || 0} টি অধ্যায়</span>
                   </div>
                 </div>
-
+                {/* ✅ GTM: handleBuyClick যোগ করা হয়েছে */}
                 <Link
                   href={{
                     pathname: "/payment",
                     query: { type: "course", id: courseData?._id, price: courseData?.price },
                   }}
-                  onClick={(e) => handleBuyClick(e, courseData?._id, Number(courseData?.price))}
+                  onClick={(e) =>
+                    handleBuyClick(e, courseData?._id, Number(courseData?.price))
+                  }
                   className="block w-full bg-yellow-500 hover:bg-yellow-600 text-white px-4 py-3 rounded-lg text-center font-semibold"
                 >
-                  এখনই কিনুন 
+                  এখনই কিনুন
                 </Link>
               </CardContent>
             </Card>
 
-            {/* ✅ Related Courses Section - Mobile Only (lg:hidden) */}
+            {/* Related Courses - Mobile */}
             {relatedCourses.length > 0 && (
               <Card className="lg:hidden">
                 <CardHeader>
@@ -434,10 +443,15 @@ export default function CourseDetails() {
                 <CardContent>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {relatedCourses.map((course) => (
-                      <Link key={course._id} href={`/courseDetails/${course._id}`}>
+                      /* ✅ GTM: রিলেটেড কোর্স ক্লিক ট্র্যাক */
+                      <Link
+                        key={course._id}
+                        href={`/courseDetails/${course._id}`}
+                        onClick={() => handleRelatedCourseClick(course)}
+                      >
                         <Card className="overflow-hidden hover:shadow-lg transition-shadow cursor-pointer h-full">
-                          <img 
-                            src={course.image} 
+                          <img
+                            src={course.image}
                             alt={course.name}
                             className="w-full h-32 object-cover"
                           />
@@ -462,7 +476,7 @@ export default function CourseDetails() {
               </Card>
             )}
 
-            {/* ✅ Related Courses Section - Desktop Only (hidden lg:block) - at the end */}
+            {/* Related Courses - Desktop */}
             {relatedCourses.length > 0 && (
               <Card className="hidden lg:block">
                 <CardHeader>
@@ -471,10 +485,15 @@ export default function CourseDetails() {
                 <CardContent>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {relatedCourses.map((course) => (
-                      <Link key={course._id} href={`/courseDetails/${course._id}`}>
+                      /* ✅ GTM: রিলেটেড কোর্স ক্লিক ট্র্যাক */
+                      <Link
+                        key={course._id}
+                        href={`/courseDetails/${course._id}`}
+                        onClick={() => handleRelatedCourseClick(course)}
+                      >
                         <Card className="overflow-hidden hover:shadow-lg transition-shadow cursor-pointer h-full">
-                          <img 
-                            src={course.image} 
+                          <img
+                            src={course.image}
                             alt={course.name}
                             className="w-full h-32 object-cover"
                           />
@@ -500,45 +519,45 @@ export default function CourseDetails() {
             )}
           </div>
 
-          {/* Sidebar - Course Content & Buy Button (Desktop Only) */}
+          {/* Sidebar */}
           <div className="space-y-6">
-            {/* Buy Course Card - Desktop Only (hidden lg:block) */}
+            {/* Buy Card - Desktop */}
             <Card className="hidden lg:block bg-gradient-to-br from-[#0E3166] to-[#1a4d8f] text-white sticky top-4">
               <CardContent className="p-6">
-                <img 
-                  src={courseData.image} 
+                <img
+                  src={courseData.image}
                   alt={courseData.name}
                   className="w-full h-40 object-cover rounded-lg mb-4"
                 />
                 <h3 className="text-2xl font-bold mb-2">{courseData.name}</h3>
                 <div className="text-3xl font-bold mb-4">৳{courseData.price}</div>
-                
                 <div className="space-y-2 mb-4 text-sm">
                   <div className="flex items-center gap-2">
                     <VideoIcon className="h-4 w-4" />
                     <span>{getTotalVideos()} টি ভিডিও</span>
                   </div>
-                  
                   <div className="flex items-center gap-2">
                     <BookOpen className="h-4 w-4" />
                     <span>{courseData.subcategories?.length || 0} টি অধ্যায়</span>
                   </div>
                 </div>
-
+                {/* ✅ GTM: handleBuyClick যোগ করা হয়েছে */}
                 <Link
                   href={{
                     pathname: "/payment",
                     query: { type: "course", id: courseData?._id, price: courseData?.price },
                   }}
-                  onClick={(e) => handleBuyClick(e, courseData?._id, Number(courseData?.price))}
+                  onClick={(e) =>
+                    handleBuyClick(e, courseData?._id, Number(courseData?.price))
+                  }
                   className="block w-full bg-yellow-500 hover:bg-yellow-600 text-white px-4 py-3 rounded-lg text-center font-semibold"
                 >
-                  এখনই কিনুন 
+                  এখনই কিনুন
                 </Link>
               </CardContent>
             </Card>
 
-            {/* Course Content - Scrollable */}
+            {/* Course Content Sidebar */}
             <Card className="max-h-[600px] overflow-hidden flex flex-col">
               <CardHeader className="bg-[#0E3166] text-white">
                 <CardTitle className="text-lg">কোর্স কন্টেন্ট</CardTitle>
@@ -551,79 +570,106 @@ export default function CourseDetails() {
                   </div>
                 ) : (
                   <div className="divide-y">
-                    {courseData.subcategories && courseData.subcategories.map((subcategory: ISubcategory, subIndex: number) => {
-                      // ✅ শুধু প্রথম মডিউলে ১টা ভিডিও দেখাবে
-                      const isFirstModule = subIndex === 0;
-                      
-                      // Get first video if this is first module
-                      let firstVideoObject: Video | null = null;
-                      if (isFirstModule && subcategory.videos && subcategory.videos.length > 0) {
-                        const firstVideoItem = subcategory.videos[0];
-                        if (isVideoObject(firstVideoItem)) {
-                          firstVideoObject = firstVideoItem;
-                        }
-                      }
+                    {courseData.subcategories &&
+                      courseData.subcategories.map(
+                        (subcategory: ISubcategory, subIndex: number) => {
+                          const isFirstModule = subIndex === 0;
+                          let firstVideoObject: Video | null = null;
+                          if (
+                            isFirstModule &&
+                            subcategory.videos &&
+                            subcategory.videos.length > 0
+                          ) {
+                            const firstVideoItem = subcategory.videos[0];
+                            if (isVideoObject(firstVideoItem)) {
+                              firstVideoObject = firstVideoItem;
+                            }
+                          }
 
-                      return (
-                        <div key={subcategory._id} className="p-4">
-                          <h4 className="font-bold text-[#0E3166] mb-3 flex items-center gap-2">
-                            <span className="bg-[#0E3166] text-white w-6 h-6 rounded-full flex items-center justify-center text-sm">
-                              {subIndex + 1}
-                            </span>
-                            {subcategory.name}
-                            {!isFirstModule && (
-                              <Lock className="h-4 w-4 ml-auto text-gray-400" />
-                            )}
-                          </h4>
-                          {subcategory.description && (
-                            <p className="text-sm text-gray-600 mb-3">{subcategory.description}</p>
-                          )}
-                          
-                          {isFirstModule && firstVideoObject ? (
-                            <div className="space-y-2">
-                              <button
-                                onClick={() => handleVideoSelect(firstVideoObject!, subcategory._id)}
-                                className={`w-full text-left p-3 rounded-lg transition-all ${
-                                  selectedVideo?._id === firstVideoObject._id
-                                    ? "bg-[#0E3166] text-white"
-                                    : "bg-gray-100 hover:bg-gray-200"
-                                }`}
-                              >
-                                <div className="flex items-start gap-3">
-                                  <div className="flex-shrink-0 mt-1">
-                                    {selectedVideo?._id === firstVideoObject._id ? (
-                                      <Play className="h-5 w-5 fill-current" />
-                                    ) : (
-                                      <Play className="h-5 w-5" />
-                                    )}
-                                  </div>
-                                  <div className="flex-1 min-w-0">
-                                    <p className="font-medium text-sm mb-1">
-                                      {firstVideoObject.title}
-                                    </p>
-                                    <div className="flex items-center gap-2 text-xs flex-wrap">
-                                      <Clock className="h-3 w-3" />
-                                      <span>{formatDuration(firstVideoObject.duration)}</span>
-                                      <Badge variant="secondary" className="text-xs bg-green-100 text-green-700">
-                                        ফ্রি
-                                      </Badge>
+                          return (
+                            <div key={subcategory._id} className="p-4">
+                              <h4 className="font-bold text-[#0E3166] mb-3 flex items-center gap-2">
+                                <span className="bg-[#0E3166] text-white w-6 h-6 rounded-full flex items-center justify-center text-sm">
+                                  {subIndex + 1}
+                                </span>
+                                {subcategory.name}
+                                {!isFirstModule && (
+                                  <Lock className="h-4 w-4 ml-auto text-gray-400" />
+                                )}
+                              </h4>
+                              {subcategory.description && (
+                                <p className="text-sm text-gray-600 mb-3">
+                                  {subcategory.description}
+                                </p>
+                              )}
+
+                              {isFirstModule && firstVideoObject ? (
+                                <div className="space-y-2">
+                                  <button
+                                    onClick={() =>
+                                      handleVideoSelect(
+                                        firstVideoObject!,
+                                        subcategory._id
+                                      )
+                                    }
+                                    className={`w-full text-left p-3 rounded-lg transition-all ${
+                                      selectedVideo?._id ===
+                                      firstVideoObject._id
+                                        ? "bg-[#0E3166] text-white"
+                                        : "bg-gray-100 hover:bg-gray-200"
+                                    }`}
+                                  >
+                                    <div className="flex items-start gap-3">
+                                      <div className="flex-shrink-0 mt-1">
+                                        {selectedVideo?._id ===
+                                        firstVideoObject._id ? (
+                                          <Play className="h-5 w-5 fill-current" />
+                                        ) : (
+                                          <Play className="h-5 w-5" />
+                                        )}
+                                      </div>
+                                      <div className="flex-1 min-w-0">
+                                        <p className="font-medium text-sm mb-1">
+                                          {firstVideoObject.title}
+                                        </p>
+                                        <div className="flex items-center gap-2 text-xs flex-wrap">
+                                          <Clock className="h-3 w-3" />
+                                          <span>
+                                            {formatDuration(
+                                              firstVideoObject.duration
+                                            )}
+                                          </span>
+                                          <Badge
+                                            variant="secondary"
+                                            className="text-xs bg-green-100 text-green-700"
+                                          >
+                                            ফ্রি
+                                          </Badge>
+                                        </div>
+                                      </div>
+                                      <ChevronRight
+                                        className={`h-5 w-5 flex-shrink-0 ${
+                                          selectedVideo?._id ===
+                                          firstVideoObject._id
+                                            ? "opacity-100"
+                                            : "opacity-0"
+                                        }`}
+                                      />
                                     </div>
-                                  </div>
-                                  <ChevronRight className={`h-5 w-5 flex-shrink-0 ${
-                                    selectedVideo?._id === firstVideoObject._id ? "opacity-100" : "opacity-0"
-                                  }`} />
+                                  </button>
                                 </div>
-                              </button>
+                              ) : (
+                                <p className="text-sm text-gray-500 italic ml-8 flex items-center gap-2">
+                                  <Lock className="h-4 w-4" />
+                                  {isFirstModule
+                                    ? "এই অধ্যায়ে কোনো ভিডিও নেই"
+                                    : "কোর্স কিনুন আনলক করতে"}
+                                </p>
+                              )}
                             </div>
-                          ) : (
-                            <p className="text-sm text-gray-500 italic ml-8 flex items-center gap-2">
-                              <Lock className="h-4 w-4" />
-                              {isFirstModule ? "এই অধ্যায়ে কোনো ভিডিও নেই" : "কোর্স কিনুন আনলক করতে"}
-                            </p>
-                          )}
-                        </div>
-                      );
-                    })}
+                          );
+                        }
+                      )}
                   </div>
                 )}
               </CardContent>

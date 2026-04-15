@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useGetFiltersQuery } from "@/redux/features/filter/filterApi";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,6 +14,11 @@ import { ICategory } from "@/redux/features/category/category.types";
 import { IFilter } from "@/redux/features/filter/filterTypes";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
+import {
+  gtmViewCourseList,
+  gtmFilterClick,
+  gtmCourseCardClick,
+} from "@/lib/gtm";
 
 interface SelectedTags {
   [subject: string]: string;
@@ -27,6 +32,21 @@ export default function Course() {
   const { data: filterRes, isLoading } = useGetFiltersQuery();
   const [selectedTags, setSelectedTags] = useState<SelectedTags>({});
   const [visibleCourses, setVisibleCourses] = useState<VisibleCourses>({});
+
+  // ✅ GTM: কোর্স লিস্ট লোড হলে dataLayer push
+  useEffect(() => {
+    if (!filterRes?.data) return;
+    const filters: IFilter[] = filterRes.data;
+    filters.forEach((filter) => {
+      const categories = filter.categories || [];
+      gtmViewCourseList({
+        subject: filter.subject,
+        courseIds: categories.map((c: ICategory) => c._id),
+        courseNames: categories.map((c: ICategory) => c.name),
+      });
+    });
+  }, [filterRes]);
+
   if (isLoading) {
     return (
       <div className="py-20 flex justify-center">
@@ -38,11 +58,13 @@ export default function Course() {
   const filters: IFilter[] = filterRes?.data || [];
 
   const handleFilterClick = (subject: string, tag: string): void => {
+    // ✅ GTM: ফিল্টার ক্লিক ট্র্যাক
+    gtmFilterClick({ subject, tag });
+
     setSelectedTags((prev) => ({
       ...prev,
       [subject]: tag,
     }));
-    // Reset visible courses when filter changes
     setVisibleCourses((prev) => ({
       ...prev,
       [subject]: 5,
@@ -56,7 +78,16 @@ export default function Course() {
     }));
   };
 
-  // ট্যাগগুলো সুন্দরভাবে কমা দিয়ে আলাদা করা
+  // ✅ GTM: কোর্স কার্ড ক্লিক ট্র্যাক
+  const handleCourseCardClick = (course: ICategory, subject?: string): void => {
+    gtmCourseCardClick({
+      courseId: course._id,
+      courseName: course.name,
+      price: course.price,
+      subject,
+    });
+  };
+
   const formatTags = (tags?: string[]): string[] => {
     if (!tags || !Array.isArray(tags)) return [];
     return tags
@@ -84,20 +115,16 @@ export default function Course() {
             const activeTag = selectedTags[subject] || "all";
             const currentVisibleCount = visibleCourses[subject] || 5;
 
-            // ✅ নতুন ফিল্টার লজিক: activeTag যদি course.searchTags এর সাথে মিলে → সেই কোর্স দেখাবে
             const filteredCourses: ICategory[] =
               activeTag === "all"
                 ? filter.categories
                 : filter.categories?.filter((course: ICategory) => {
-                    // course.searchTags চেক করুন
                     if (
                       !course.searchTags ||
                       !Array.isArray(course.searchTags)
                     ) {
                       return false;
                     }
-
-                    // searchTags এর মধ্যে activeTag আছে কিনা check করুন (case-insensitive)
                     return course.searchTags.some(
                       (tag: string) =>
                         tag.toLowerCase().trim() ===
@@ -119,57 +146,61 @@ export default function Course() {
 
                 {/* Filter Buttons */}
                 <Swiper
-  slidesPerView="auto"
-  spaceBetween={8}
-  breakpoints={{
-    640: { spaceBetween: 8 },
-    768: { spaceBetween: 10 },
-    1024: { spaceBetween: 12 },
-  }}
-  className="!px-1 mb-6"
->
-  {/* All Tags Button */}
-  <SwiperSlide style={{ width: 'auto' }}>
-    <Button
-      variant={activeTag === "all" ? "default" : "outline"}
-      className={`rounded-full px-6 py-2 text-sm md:text-base font-semibold transition-all whitespace-nowrap ${
-        activeTag === "all"
-          ? "bg-[#0E3166] text-white hover:bg-[#0E3166]/90 shadow-lg scale-105"
-          : "border-2 border-[#0E3166] text-[#0E3166] hover:bg-[#0E3166]/10"
-      }`}
-      onClick={() => handleFilterClick(subject, "all")}
-    >
-      {subject} All
-    </Button>
-  </SwiperSlide>
+                  slidesPerView="auto"
+                  spaceBetween={8}
+                  breakpoints={{
+                    640: { spaceBetween: 8 },
+                    768: { spaceBetween: 10 },
+                    1024: { spaceBetween: 12 },
+                  }}
+                  className="!px-1 mb-6"
+                >
+                  <SwiperSlide style={{ width: "auto" }}>
+                    <Button
+                      variant={activeTag === "all" ? "default" : "outline"}
+                      className={`rounded-full px-6 py-2 text-sm md:text-base font-semibold transition-all whitespace-nowrap ${
+                        activeTag === "all"
+                          ? "bg-[#0E3166] text-white hover:bg-[#0E3166]/90 shadow-lg scale-105"
+                          : "border-2 border-[#0E3166] text-[#0E3166] hover:bg-[#0E3166]/10"
+                      }`}
+                      onClick={() => handleFilterClick(subject, "all")}
+                    >
+                      {subject} All
+                    </Button>
+                  </SwiperSlide>
 
-  {/* Individual Tag Buttons */}
-  {allTags.filter(tag => tag !== "all").map((tag: string) => (
-    <SwiperSlide key={tag} style={{ width: 'auto' }}>
-      <Button
-        variant={activeTag === tag ? "default" : "outline"}
-        className={`rounded-full px-6 py-2 text-sm md:text-base font-semibold transition-all whitespace-nowrap ${
-          activeTag === tag
-            ? "bg-[#0E3166] text-white hover:bg-[#0E3166]/90 shadow-lg scale-105"
-            : "border-2 border-[#0E3166] text-[#0E3166] hover:bg-[#0E3166]/10"
-        }`}
-        onClick={() => handleFilterClick(subject, tag)}
-      >
-        {tag.toUpperCase()}
-      </Button>
-    </SwiperSlide>
-  ))}
-</Swiper>
+                  {allTags
+                    .filter((tag) => tag !== "all")
+                    .map((tag: string) => (
+                      <SwiperSlide key={tag} style={{ width: "auto" }}>
+                        <Button
+                          variant={activeTag === tag ? "default" : "outline"}
+                          className={`rounded-full px-6 py-2 text-sm md:text-base font-semibold transition-all whitespace-nowrap ${
+                            activeTag === tag
+                              ? "bg-[#0E3166] text-white hover:bg-[#0E3166]/90 shadow-lg scale-105"
+                              : "border-2 border-[#0E3166] text-[#0E3166] hover:bg-[#0E3166]/10"
+                          }`}
+                          onClick={() => handleFilterClick(subject, tag)}
+                        >
+                          {tag.toUpperCase()}
+                        </Button>
+                      </SwiperSlide>
+                    ))}
+                </Swiper>
 
-                {/* Mobile View (List) - Show on small screens */}
-                <div className="block md:hidden ">
+                {/* Mobile View */}
+                <div className="block md:hidden">
                   {visibleCoursesList?.length ? (
                     visibleCoursesList.map((course: ICategory) => (
                       <Card
                         key={course._id}
                         className="overflow-hidden rounded-md shadow-md hover:shadow-xl transition-all h-[160px] mb-8"
                       >
-                        <Link href={`/courseDetails/${course._id}`}>
+                        {/* ✅ GTM: onClick handler যোগ করা হয়েছে */}
+                        <Link
+                          href={`/courseDetails/${course._id}`}
+                          onClick={() => handleCourseCardClick(course, subject)}
+                        >
                           <div className="flex -mt-6 ml-2">
                             <img
                               src={course.image}
@@ -198,14 +229,12 @@ export default function Course() {
                                 {course.description}
                               </p>
                               <div className="flex justify-end items-center">
-                                {/* <Link href={`/course/${course._id}`}> */}
                                 <Button
                                   size="sm"
-                                  className="bg-yellow-400 w-[120px] hover:bg-yellow-500 text-[#0E3166] font-semibold "
+                                  className="bg-yellow-400 w-[120px] hover:bg-yellow-500 text-[#0E3166] font-semibold"
                                 >
                                   View Details <ArrowRight />
                                 </Button>
-                                {/* </Link> */}
                               </div>
                             </div>
                           </div>
@@ -220,7 +249,6 @@ export default function Course() {
                     </div>
                   )}
 
-                  {/* Load More Button for Mobile */}
                   {hasMoreCourses && (
                     <div className="flex justify-center mt-6">
                       <Button
@@ -234,7 +262,7 @@ export default function Course() {
                   )}
                 </div>
 
-                {/* Desktop View (Swiper) - Show on medium and larger screens */}
+                {/* Desktop View */}
                 <div className="hidden md:block relative">
                   <Swiper
                     spaceBetween={20}
@@ -245,11 +273,11 @@ export default function Course() {
                       prevEl: `.swiper-button-prev-${filter._id}`,
                     }}
                     autoplay={{
-                      delay: 3000, // 3 seconds
+                      delay: 3000,
                       disableOnInteraction: false,
                       pauseOnMouseEnter: true,
                     }}
-                    loop={true} // Enable infinite loop
+                    loop={true}
                     breakpoints={{
                       640: { slidesPerView: 2 },
                       768: { slidesPerView: 3 },
@@ -260,7 +288,13 @@ export default function Course() {
                       filteredCourses.map((course: ICategory) => (
                         <SwiperSlide key={course._id}>
                           <Card className="overflow-hidden rounded-2xl shadow-md hover:shadow-xl transition-all h-full flex flex-col">
-                            <Link href={`/courseDetails/${course._id}`}>
+                            {/* ✅ GTM: onClick handler যোগ করা হয়েছে */}
+                            <Link
+                              href={`/courseDetails/${course._id}`}
+                              onClick={() =>
+                                handleCourseCardClick(course, subject)
+                              }
+                            >
                               <img
                                 src={course.image}
                                 alt={course.name}
@@ -268,12 +302,11 @@ export default function Course() {
                               />
 
                               <div className="flex-1 p-4 flex flex-col">
-                                {/* Search Tags Section */}
                                 <div
                                   className="flex w-full gap-2 overflow-x-auto max-w-full mb-3"
                                   style={{
-                                    scrollbarWidth: "thin", // Firefox
-                                    msOverflowStyle: "auto", // IE 10+
+                                    scrollbarWidth: "thin",
+                                    msOverflowStyle: "auto",
                                   }}
                                 >
                                   {course.searchTags.map(
@@ -289,26 +322,22 @@ export default function Course() {
                                   )}
                                 </div>
 
-                                {/* Course Title */}
                                 <CardHeader className="flex-grow-0">
                                   <CardTitle className="text-lg font-bold text-[#0E3166] line-clamp-2">
                                     {course.name}
                                   </CardTitle>
                                 </CardHeader>
 
-                                {/* Description and Button */}
                                 <CardContent className="flex flex-col justify-between flex-grow">
                                   <p className="text-sm text-gray-600 line-clamp-2 mb-3">
                                     {course.description?.slice(0, 100)}...
                                   </p>
-                                  {/* <Link href={`/courseDetails/${course._id}`}> */}
                                   <Button
                                     size="sm"
                                     className="bg-yellow-400 w-[140px] hover:bg-yellow-500 text-[#0E3166] font-semibold mt-auto"
                                   >
                                     বিস্তারিত দেখুন <ArrowRight />
                                   </Button>
-                                  {/* </Link> */}
                                 </CardContent>
                               </div>
                             </Link>
@@ -326,7 +355,6 @@ export default function Course() {
                     )}
                   </Swiper>
 
-                  {/* Custom Navigation Buttons */}
                   <button
                     className={`swiper-button-prev-${filter._id} absolute left-0 top-1/2 transform -translate-y-1/2 z-10 bg-white/80 hover:bg-white text-[#0E3166] w-10 h-10 rounded-full shadow-lg flex items-center justify-center transition-all duration-200 -ml-5`}
                   >
@@ -370,7 +398,6 @@ export default function Course() {
         </div>
       </section>
 
-      {/* Custom CSS for consistent card sizes and swiper navigation */}
       <style jsx global>{`
         .swiper-slide {
           height: auto;
